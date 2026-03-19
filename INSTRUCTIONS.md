@@ -26,23 +26,28 @@ the same color. Diagonally adjacent cells of the same color are **not** part of 
 field.
 
 ### 2. Number Clues
-Each numbered cell tells you the **total size** of the field it belongs to.
+**Every field — both Green and Blue — contains exactly one number clue** somewhere
+among its cells. That number tells you the **total size** of that field.
 
-- A cell showing **5** means the entire connected group it is part of contains exactly
+- A cell showing **5** means the entire connected group it belongs to contains exactly
   5 cells.
-- Every cell in the same field must be the same color.
-- The number appears in just one cell of the field, but applies to the whole group.
+- The number sits in one cell of the field, but the size constraint applies to the
+  whole group.
+- When you paint a cell Green or Blue, you are assigning it to the field whose number
+  clue it carries (or to an adjacent same-colored group).
 
 ### 3. Adjacency Constraint
-**Same-colored fields may not touch each other orthogonally.**
+**Same-colored fields may not share an edge (up/down/left/right).**
 
-- Two Green fields cannot share an edge.
-- Two Blue fields cannot share an edge.
-- A Green field and a Blue field *can* share an edge — that's fine.
+- Two separate Green fields cannot be orthogonally adjacent.
+- Two separate Blue fields cannot be orthogonally adjacent.
+- A Green field and a Blue field **can** share an edge — different colors are fine.
 - Diagonal contact between same-colored fields is **allowed**.
 
-> Think of it like a map-coloring rule applied per color: all Green regions must be
-> separated by at least one non-Green cell on each side, and likewise for Blue.
+> Note: if two same-colored cells touch orthogonally they automatically become **one
+> field**, so this rule really means each same-colored connected region must be
+> surrounded on all four cardinal sides by cells of the opposite color (or the grid
+> edge). There is no way to have two Green fields side-by-side without them merging.
 
 ### 4. Win Condition
 The puzzle is solved when:
