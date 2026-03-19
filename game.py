@@ -1,12 +1,12 @@
 """
 Field Game — Pygame implementation
 -----------------------------------
-A grid-based logic puzzle. Paint every cell Green or Blue so that:
+A grid-based logic puzzle. Paint every cell Blue or Salmon so that:
   - Every field's cell count matches its number clue.
   - No two same-colored fields share an edge (diagonal contact is fine).
 
 Controls (in-game):
-  Left-click  : cycle cell color  empty → Green → Blue → empty
+  Left-click  : cycle unlocked cell  empty → Blue → Salmon → empty
   ESC         : return to menu
 
 Run:
@@ -41,40 +41,41 @@ MYSTERY_RATIO: dict[str, float] = {
 }
 
 # Cell color IDs
-EMPTY = 0
-GREEN = 1
-BLUE  = 2
+EMPTY  = 0
+BLUE   = 1
+SALMON = 2
 
 # ---------------------------------------------------------------------------
 # Palette
 # ---------------------------------------------------------------------------
 
-C_BG          = (232, 244, 238)
+C_BG          = (235, 238, 248)
 C_EMPTY       = (255, 255, 255)
-C_GREEN       = (0,   168, 107)   # teal-green, close to the reference image
-C_BLUE        = (100, 194, 220)   # medium sky-blue
+C_BLUE        = (65,  105, 225)   # royal blue
+C_SALMON      = (250, 128, 114)   # salmon
 C_GRID_LINE   = (90,  90,  90)
-C_TEXT_LIGHT  = (255, 255, 255)   # clue text on colored cells
-C_TEXT_DARK   = (40,  40,  40)    # clue text on empty cells
+C_TEXT_LIGHT  = (255, 255, 255)   # clue text on blue cells
+C_TEXT_DARK   = (40,  40,  40)    # clue text on empty / salmon cells
 
-C_HEADER_BG   = (30,  110,  80)
+C_HEADER_BG   = (40,  70,  150)
 C_HEADER_TXT  = (255, 255, 255)
-C_HEADER_DIM  = (160, 220, 190)
+C_HEADER_DIM  = (160, 190, 220)
 
-C_BTN         = (30,  110,  80)
-C_BTN_HOVER   = (20,   90,  65)
+C_BTN         = (40,  70,  150)
+C_BTN_HOVER   = (30,  55,  120)
 C_BTN_TXT     = (255, 255, 255)
 C_SEL_BG      = (255, 205,  55)
-C_SEL_TXT     = (40,   40,  40)
+C_SEL_TXT     = (40,  40,  40)
 
-C_STATUS_OK   = (20,  130,  70)
-C_STATUS_ERR  = (190,  50,  50)
+C_STATUS_OK   = (20,  70,  180)
+C_STATUS_ERR  = (190, 50,  50)
 C_STATUS_DIM  = (100, 100, 100)
 
-C_WIN_OVERLAY = (0,   168, 107, 70)   # RGBA — needs SRCALPHA surface
+C_WIN_OVERLAY = (65,  105, 225, 70)   # RGBA — needs SRCALPHA surface
 
-CELL_COLORS = {EMPTY: C_EMPTY, GREEN: C_GREEN, BLUE: C_BLUE}
-TEXT_COLORS = {EMPTY: C_TEXT_DARK, GREEN: C_TEXT_LIGHT, BLUE: C_TEXT_DARK}
+# Maps color ID → fill color and text color
+CELL_COLORS = {EMPTY: C_EMPTY,      BLUE: C_BLUE,       SALMON: C_SALMON}
+TEXT_COLORS = {EMPTY: C_TEXT_DARK,  BLUE: C_TEXT_LIGHT, SALMON: C_TEXT_DARK}
 
 # Layout constants
 HEADER_H = 52
@@ -84,38 +85,38 @@ PADDING   = 18
 # ---------------------------------------------------------------------------
 # Demo puzzles  (placeholder until the generator is built)
 # ---------------------------------------------------------------------------
-
-# Each entry: dict mapping (row, col) → clue value (int or "?")
-DEMO_PUZZLES: dict[int, dict[tuple[int, int], int | str]] = {
+#
+# Format: grid_size → { (row, col): (clue, color_id) }
+# Clue cells are pre-colored and locked; the player fills in the rest.
+#
+# Valid 5×5 solution (B=Blue, S=Salmon):
+#   B B S S S
+#   B S B S B
+#   S S B B B
+#   S B S S S
+#   S B S B B
+#
+# Fields:
+#   Blue   A (3): (0,0) (0,1) (1,0)
+#   Blue   B (5): (1,2) (1,4) (2,2) (2,3) (2,4)
+#   Blue   C (2): (3,1) (4,1)
+#   Blue   D (2): (4,3) (4,4)
+#   Salmon E (4): (0,2) (0,3) (0,4) (1,3)
+#   Salmon F (5): (1,1) (2,0) (2,1) (3,0) (4,0)
+#   Salmon G (4): (3,2) (3,3) (3,4) (4,2)
+#
+DEMO_PUZZLES: dict[int, dict[tuple[int, int], tuple[int | str, int]]] = {
     5: {
-        (0, 1): 3,
-        (0, 4): 5,
-        (2, 0): 4,
-        (2, 3): 5,
-        (4, 2): 4,
-        (4, 4): 4,
+        (0, 0): (3, BLUE),
+        (2, 3): (5, BLUE),
+        (3, 1): (2, BLUE),
+        (4, 4): (2, BLUE),
+        (0, 3): (4, SALMON),
+        (2, 0): (5, SALMON),
+        (3, 3): (4, SALMON),
     },
-    7: {
-        (0, 2): 5,
-        (1, 5): 3,
-        (3, 0): 7,
-        (3, 3): "?",
-        (5, 1): 4,
-        (5, 5): 6,
-        (6, 3): 5,
-    },
-    10: {
-        (0, 3): 6,
-        (1, 7): 4,
-        (2, 1): 8,
-        (3, 5): "?",
-        (4, 8): 5,
-        (5, 2): 7,
-        (6, 6): 9,
-        (7, 0): 4,
-        (8, 4): "?",
-        (9, 8): 6,
-    },
+    7:  {},   # TODO: puzzle generator
+    10: {},   # TODO: puzzle generator
 }
 
 # ---------------------------------------------------------------------------
@@ -128,6 +129,7 @@ class Cell:
     col: int
     color: int = EMPTY
     clue: Optional[int | str] = None
+    locked: bool = False            # True for pre-colored clue cells
 
     def clue_str(self) -> str:
         if self.clue is None:
@@ -152,24 +154,28 @@ class Grid:
     # ------------------------------------------------------------------
 
     def load_puzzle(self) -> None:
-        """Load a demo puzzle for the current grid size."""
+        """Populate clue cells from DEMO_PUZZLES; apply mystery ratio."""
+        import random
         clues = DEMO_PUZZLES.get(self.size, {})
-        for (r, c), clue in clues.items():
-            # Apply mystery ratio for difficulty
+        for (r, c), (clue, color) in clues.items():
+            # On medium/hard, randomly hide some clue numbers as "?"
             if clue != "?" and self.difficulty != "easy":
-                import random
-                ratio = MYSTERY_RATIO[self.difficulty]
-                if random.random() < ratio:
+                if random.random() < MYSTERY_RATIO[self.difficulty]:
                     clue = "?"
-            self.cells[r][c].clue = clue
+            cell = self.cells[r][c]
+            cell.clue   = clue
+            cell.color  = color
+            cell.locked = True
 
     # ------------------------------------------------------------------
     # Player interaction
     # ------------------------------------------------------------------
 
     def paint_cell(self, row: int, col: int) -> None:
-        """Cycle: EMPTY → GREEN → BLUE → EMPTY."""
+        """Cycle unlocked cell: EMPTY → BLUE → SALMON → EMPTY."""
         cell = self.cells[row][col]
+        if cell.locked:
+            return
         cell.color = (cell.color + 1) % 3
 
     # ------------------------------------------------------------------
@@ -209,7 +215,7 @@ class Grid:
     # ------------------------------------------------------------------
 
     def validate(self) -> list[str]:
-        """Return a list of violation strings (empty = no violations)."""
+        """Return violation strings (empty list = no violations)."""
         violations: list[str] = []
         visited: set[tuple[int, int]] = set()
 
@@ -230,15 +236,15 @@ class Grid:
                         if x.clue != len(region):
                             violations.append(
                                 f"Field at ({x.row},{x.col}): "
-                                f"clue={x.clue} but size={len(region)}"
+                                f"clue={x.clue} but field size={len(region)}"
                             )
 
-                # Adjacency check — same-color field touching
+                # Adjacency check — same-color fields must not share an edge
                 for x in region:
                     for nb in self.neighbors(x.row, x.col):
                         if nb.color == cell.color and (nb.row, nb.col) not in region_set:
                             violations.append(
-                                f"Same-color fields touch: "
+                                f"Same-color fields touch at "
                                 f"({x.row},{x.col}) ↔ ({nb.row},{nb.col})"
                             )
 
@@ -395,6 +401,8 @@ class FieldGame:
 
     def _start_game(self) -> None:
         n = SIZES[self.sel_size]
+        if not DEMO_PUZZLES.get(n):
+            return   # No puzzle available yet for this size
         self.grid = Grid(size=n, difficulty=self.sel_diff)
         self.grid.load_puzzle()
         self.cell_px = max(48, min(88, 500 // n))
@@ -440,13 +448,16 @@ class FieldGame:
         self.screen.blit(title_surf, title_surf.get_rect(center=(cx, h // 2 - 180)))
 
         sub_surf = f_sub.render(
-            "Paint every cell Green or Blue  •  match all field sizes  •  no same-color edges",
-            True, (90, 110, 100),
+            "Paint every cell Blue or Salmon  •  match all field sizes  •  no same-color edges",
+            True, (80, 90, 120),
         )
         self.screen.blit(sub_surf, sub_surf.get_rect(center=(cx, h // 2 - 138)))
 
         # Divider
-        pygame.draw.line(self.screen, (180, 210, 195), (cx - 200, h // 2 - 112), (cx + 200, h // 2 - 112), 1)
+        pygame.draw.line(
+            self.screen, (180, 195, 220),
+            (cx - 200, h // 2 - 112), (cx + 200, h // 2 - 112), 1,
+        )
 
         btn_w, btn_h, gap = 120, 46, 12
 
@@ -456,23 +467,29 @@ class FieldGame:
         sx = cx - tw // 2
         sy = h // 2 - 80
 
-        lbl = f_label.render("Grid Size", True, (60, 80, 70))
+        lbl = f_label.render("Grid Size", True, (50, 70, 130))
         self.screen.blit(lbl, lbl.get_rect(center=(cx, sy - 22)))
 
         for i, s in enumerate(sizes):
             rect = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
+            has_puzzle = bool(DEMO_PUZZLES.get(SIZES[s]))
             is_sel   = s == self.sel_size
             is_hover = s == self._hover_size and not is_sel
             if is_sel:
                 bg, tc = C_SEL_BG, C_SEL_TXT
-            elif is_hover:
+            elif is_hover and has_puzzle:
                 bg, tc = C_BTN_HOVER, C_BTN_TXT
-            else:
+            elif has_puzzle:
                 bg, tc = C_BTN, C_BTN_TXT
+            else:
+                bg, tc = (160, 160, 170), (200, 200, 210)   # greyed out — no puzzle yet
             pygame.draw.rect(self.screen, bg, rect, border_radius=8)
             label_str = f"{s.capitalize()}  {SIZES[s]}×{SIZES[s]}"
             t = f_btn.render(label_str, True, tc)
             self.screen.blit(t, t.get_rect(center=rect.center))
+            if not has_puzzle:
+                soon = self._font(10).render("soon", True, (230, 230, 240))
+                self.screen.blit(soon, soon.get_rect(midbottom=(rect.centerx, rect.bottom - 4)))
 
         # --- Difficulty buttons ---
         diffs = DIFFICULTIES
@@ -480,7 +497,7 @@ class FieldGame:
         sx2 = cx - tw2 // 2
         sy2 = sy + btn_h + 56
 
-        lbl2 = f_label.render("Difficulty", True, (60, 80, 70))
+        lbl2 = f_label.render("Difficulty", True, (50, 70, 130))
         self.screen.blit(lbl2, lbl2.get_rect(center=(cx, sy2 - 22)))
 
         for i, d in enumerate(diffs):
@@ -536,14 +553,16 @@ class FieldGame:
                 cell = g.cells[r][c]
                 rect = pygame.Rect(ox + c * px, oy + r * px, px, px)
 
-                # Fill
+                # Fill cell
                 pygame.draw.rect(self.screen, CELL_COLORS[cell.color], rect)
 
-                # Subtle inner highlight on colored cells
-                if cell.color != EMPTY:
-                    pygame.draw.rect(self.screen, (*CELL_COLORS[cell.color][:3],), rect)
+                # Locked clue cells get a subtle inset border so the player
+                # can see they can't be changed
+                if cell.locked:
+                    inner = rect.inflate(-6, -6)
+                    pygame.draw.rect(self.screen, C_GRID_LINE, inner, 2)
 
-                # Grid border
+                # Outer grid border
                 pygame.draw.rect(self.screen, C_GRID_LINE, rect, 1)
 
                 # Clue number
@@ -585,8 +604,7 @@ class FieldGame:
             f_big = self._font(54, bold=True)
             wt    = f_big.render("You Win!", True, (255, 255, 255))
             wr    = wt.get_rect(center=(w // 2, (HEADER_H + HEADER_H + g.size * px) // 2))
-            # Drop shadow
-            ws = f_big.render("You Win!", True, (0, 70, 45))
+            ws    = f_big.render("You Win!", True, (20, 40, 100))
             self.screen.blit(ws, wr.move(3, 4))
             self.screen.blit(wt, wr)
 
