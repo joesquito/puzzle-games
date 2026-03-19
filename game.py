@@ -1,12 +1,12 @@
 """
 Field Game — Pygame implementation
 -----------------------------------
-A grid-based logic puzzle. Paint every cell Blue or Salmon so that:
+A grid-based logic puzzle. Paint every cell Green or Blue so that:
   - Every field's cell count matches its number clue.
   - No two same-colored fields share an edge (diagonal contact is fine).
 
 Controls (in-game):
-  Left-click  : cycle unlocked cell  empty → Blue → Salmon → empty
+  Left-click  : cycle unlocked cell  empty → Green → Blue → empty
   ESC         : return to menu
 
 Run:
@@ -41,9 +41,9 @@ MYSTERY_RATIO: dict[str, float] = {
 }
 
 # Cell color IDs
-EMPTY  = 0
-BLUE   = 1
-SALMON = 2
+EMPTY = 0
+GREEN = 1
+BLUE  = 2
 
 # ---------------------------------------------------------------------------
 # Palette
@@ -51,11 +51,11 @@ SALMON = 2
 
 C_BG          = (235, 238, 248)
 C_EMPTY       = (255, 255, 255)
+C_GREEN       = (60,  179, 113)   # medium sea green
 C_BLUE        = (65,  105, 225)   # royal blue
-C_SALMON      = (250, 128, 114)   # salmon
 C_GRID_LINE   = (90,  90,  90)
-C_TEXT_LIGHT  = (255, 255, 255)   # clue text on blue cells
-C_TEXT_DARK   = (40,  40,  40)    # clue text on empty / salmon cells
+C_TEXT_LIGHT  = (255, 255, 255)   # clue text on colored cells
+C_TEXT_DARK   = (40,  40,  40)    # clue text on empty cells
 
 C_HEADER_BG   = (40,  70,  150)
 C_HEADER_TXT  = (255, 255, 255)
@@ -74,8 +74,8 @@ C_STATUS_DIM  = (100, 100, 100)
 C_WIN_OVERLAY = (65,  105, 225, 70)   # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
-CELL_COLORS = {EMPTY: C_EMPTY,      BLUE: C_BLUE,       SALMON: C_SALMON}
-TEXT_COLORS = {EMPTY: C_TEXT_DARK,  BLUE: C_TEXT_LIGHT, SALMON: C_TEXT_DARK}
+CELL_COLORS = {EMPTY: C_EMPTY, GREEN: C_GREEN, BLUE: C_BLUE}
+TEXT_COLORS = {EMPTY: C_TEXT_DARK, GREEN: C_TEXT_LIGHT, BLUE: C_TEXT_LIGHT}
 
 # Layout constants
 HEADER_H = 52
@@ -89,21 +89,21 @@ PADDING   = 18
 # Format: grid_size → { (row, col): (clue, color_id) }
 # Clue cells are pre-colored and locked; the player fills in the rest.
 #
-# Valid 5×5 solution (B=Blue, S=Salmon):
-#   B B S S S
-#   B S B S B
-#   S S B B B
-#   S B S S S
-#   S B S B B
+# Valid 5×5 solution (B=Blue, G=Green):
+#   B B G G G
+#   B G B G B
+#   G G B B B
+#   G B G G G
+#   G B G B B
 #
 # Fields:
-#   Blue   A (3): (0,0) (0,1) (1,0)
-#   Blue   B (5): (1,2) (1,4) (2,2) (2,3) (2,4)
-#   Blue   C (2): (3,1) (4,1)
-#   Blue   D (2): (4,3) (4,4)
-#   Salmon E (4): (0,2) (0,3) (0,4) (1,3)
-#   Salmon F (5): (1,1) (2,0) (2,1) (3,0) (4,0)
-#   Salmon G (4): (3,2) (3,3) (3,4) (4,2)
+#   Blue  A (3): (0,0) (0,1) (1,0)
+#   Blue  B (5): (1,2) (1,4) (2,2) (2,3) (2,4)
+#   Blue  C (2): (3,1) (4,1)
+#   Blue  D (2): (4,3) (4,4)
+#   Green E (4): (0,2) (0,3) (0,4) (1,3)
+#   Green F (5): (1,1) (2,0) (2,1) (3,0) (4,0)
+#   Green G (4): (3,2) (3,3) (3,4) (4,2)
 #
 DEMO_PUZZLES: dict[int, dict[tuple[int, int], tuple[int | str, int]]] = {
     5: {
@@ -111,9 +111,9 @@ DEMO_PUZZLES: dict[int, dict[tuple[int, int], tuple[int | str, int]]] = {
         (2, 3): (5, BLUE),
         (3, 1): (2, BLUE),
         (4, 4): (2, BLUE),
-        (0, 3): (4, SALMON),
-        (2, 0): (5, SALMON),
-        (3, 3): (4, SALMON),
+        (0, 3): (4, GREEN),
+        (2, 0): (5, GREEN),
+        (3, 3): (4, GREEN),
     },
     7:  {},   # TODO: puzzle generator
     10: {},   # TODO: puzzle generator
@@ -172,7 +172,7 @@ class Grid:
     # ------------------------------------------------------------------
 
     def paint_cell(self, row: int, col: int) -> None:
-        """Cycle unlocked cell: EMPTY → BLUE → SALMON → EMPTY."""
+        """Cycle unlocked cell: EMPTY → GREEN → BLUE → EMPTY."""
         cell = self.cells[row][col]
         if cell.locked:
             return
