@@ -16,6 +16,7 @@ Run:
 
 from __future__ import annotations
 
+import random
 import sys
 from dataclasses import dataclass, field
 from typing import Optional
@@ -83,6 +84,178 @@ STATUS_H  = 36
 PADDING   = 18
 
 # ---------------------------------------------------------------------------
+# Puzzle generator
+# ---------------------------------------------------------------------------
+
+def _adj4(n: int, r: int, c: int):
+    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        nr, nc = r + dr, c + dc
+        if 0 <= nr < n and 0 <= nc < n:
+            yield nr, nc
+
+
+def _flood_gen(grid: list[list[int]], n: int, r: int, c: int) -> frozenset:
+    color, seen, stack = grid[r][c], set(), [(r, c)]
+    while stack:
+        cr, cc = stack.pop()
+        if (cr, cc) in seen or grid[cr][cc] != color:
+            continue
+        seen.add((cr, cc))
+        for nr, nc in _adj4(n, cr, cc):
+            stack.append((nr, nc))
+    return frozenset(seen)
+
+
+def _prune(grid: list[list[int]], n: int, r: int, c: int,
+           clues: dict) -> bool:
+    """Return True if placing grid[r][c] already violates a constraint."""
+    color = grid[r][c]
+    comp  = _flood_gen(grid, n, r, c)
+    size  = len(comp)
+    comp_clues = [clues[cell] for cell in comp
+                  if cell in clues and clues[cell][1] == color]
+    if len(comp_clues) > 1:
+        return True                          # two clue cells in one region
+    if comp_clues:
+        need = comp_clues[0][0]
+        if size > need:
+            return True                      # region already too large
+        closed = not any(
+            grid[nr][nc] == EMPTY
+            for cr, cc in comp
+            for nr, nc in _adj4(n, cr, cc)
+        )
+        if closed and size != need:
+            return True                      # sealed region with wrong size
+    return False
+
+
+def _verify_gen(grid: list[list[int]], n: int, clues: dict) -> bool:
+    """Check a fully-painted grid satisfies all clue constraints."""
+    seen: set = set()
+    for r in range(n):
+        for c in range(n):
+            if (r, c) in seen:
+                continue
+            comp  = _flood_gen(grid, n, r, c)
+            seen |= set(comp)
+            color = grid[r][c]
+            cc    = [clues[cell] for cell in comp
+                     if cell in clues and clues[cell][1] == color]
+            if len(cc) != 1 or cc[0][0] != len(comp):
+                return False
+    return True
+
+
+def _solve_gen(grid: list[list[int]], n: int, clues: dict,
+               sols: list, limit: int, nodes: list) -> None:
+    """Backtracking solver; fills *sols* up to *limit* complete solutions."""
+    if nodes[0] > 40_000:
+        return
+    nodes[0] += 1
+    for r in range(n):
+        for c in range(n):
+            if grid[r][c] != EMPTY:
+                continue
+            for color in (GREEN, BLUE):
+                grid[r][c] = color
+                if not _prune(grid, n, r, c, clues):
+                    _solve_gen(grid, n, clues, sols, limit, nodes)
+                grid[r][c] = EMPTY
+                if len(sols) >= limit:
+                    return
+            return                           # backtrack: no color worked
+    if _verify_gen(grid, n, clues):
+        sols.append(True)
+
+
+def _random_coloring(n: int, rng: random.Random,
+                     max_sz: int = 0) -> list[list[int]]:
+    """
+    Paint every cell GREEN or BLUE by growing random blobs.
+    Seeds adjacent to existing fields get the *opposite* colour to reduce
+    same-colour merging; _generate_puzzle's filters handle quality control.
+    """
+    if max_sz <= 0:
+        max_sz = max(3, n * n // (n + 2))
+    grid      = [[EMPTY] * n for _ in range(n)]
+    remaining = {(r, c) for r in range(n) for c in range(n)}
+    counts    = {GREEN: 0, BLUE: 0}
+
+    while remaining:
+        border = [(r, c) for r, c in remaining
+                  if any(grid[nr][nc] != EMPTY for nr, nc in _adj4(n, r, c))]
+        if border:
+            sr, sc = rng.choice(border)
+            adj = {grid[nr][nc] for nr, nc in _adj4(n, sr, sc)
+                   if grid[nr][nc] != EMPTY}
+            color = (BLUE   if adj == {GREEN}
+                     else GREEN if adj == {BLUE}
+                     else min(counts, key=counts.get))
+        else:
+            sr, sc = rng.choice(sorted(remaining))
+            color  = rng.choice([GREEN, BLUE])
+
+        lo     = min(2, len(remaining))
+        target = rng.randint(lo, min(max_sz, len(remaining)))
+        frontier = [(sr, sc)]
+        while frontier and target > 0:
+            i = rng.randrange(len(frontier))
+            frontier[i], frontier[-1] = frontier[-1], frontier[i]
+            r, c = frontier.pop()
+            if (r, c) not in remaining:
+                continue
+            remaining.discard((r, c))
+            grid[r][c] = color
+            counts[color] += 1
+            target -= 1
+            for nr, nc in _adj4(n, r, c):
+                if (nr, nc) in remaining:
+                    frontier.append((nr, nc))
+    return grid
+
+
+def _generate_puzzle(n: int, seed: int, verify_unique: bool = True):
+    """Return a clue dict ``{(r,c): (size, color)}`` or ``{}`` on failure."""
+    rng      = random.Random(seed)
+    blob_sz  = max(2, n // 2)                    # target blob size before merging
+    min_comp = n + 2                             # need enough distinct fields
+    max_comp = n * n // 3                        # reject one huge blob dominating
+    for _ in range(400):
+        grid = _random_coloring(n, rng, max_sz=blob_sz)
+        # Extract connected components (the actual fields)
+        seen: set = set()
+        comps: list = []
+        for r in range(n):
+            for c in range(n):
+                if (r, c) not in seen:
+                    comp = _flood_gen(grid, n, r, c)
+                    seen |= set(comp)
+                    comps.append(comp)
+        if len(comps) < min_comp:
+            continue                              # too few fields
+        if max(len(c) for c in comps) > max_comp:
+            continue                              # one field is too dominant
+        # One clue cell per component
+        clues: dict = {}
+        for comp in comps:
+            cells    = list(comp)
+            r, c     = rng.choice(cells)
+            color    = grid[r][c]
+            clues[(r, c)] = (len(comp), color)
+        if verify_unique:
+            test = [[EMPTY] * n for _ in range(n)]
+            for (r, c), (sz, col) in clues.items():
+                test[r][c] = col
+            sols, nodes = [], [0]
+            _solve_gen(test, n, clues, sols, 2, nodes)
+            if len(sols) != 1:
+                continue                          # not uniquely solvable
+        return clues
+    return {}
+
+
+# ---------------------------------------------------------------------------
 # Demo puzzles  (placeholder until the generator is built)
 # ---------------------------------------------------------------------------
 #
@@ -115,8 +288,8 @@ DEMO_PUZZLES: dict[int, dict[tuple[int, int], tuple[int | str, int]]] = {
         (2, 0): (5, GREEN),
         (3, 3): (4, GREEN),
     },
-    7:  {},   # TODO: puzzle generator
-    10: {},   # TODO: puzzle generator
+    7:  _generate_puzzle(7,  seed=7,  verify_unique=False),
+    10: _generate_puzzle(10, seed=10, verify_unique=False),
 }
 
 # ---------------------------------------------------------------------------
