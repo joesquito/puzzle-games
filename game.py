@@ -44,7 +44,7 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 # Palette
 # ---------------------------------------------------------------------------
 
-C_BG               = (255, 248, 235)   # creamy white
+C_BG               = (238, 244, 252)   # cool light blue-white
 C_EMPTY            = (255, 255, 255)
 C_GREEN            = (250, 128, 114)   # salmon
 C_BLUE             = (70,  130, 180)   # steelblue
@@ -681,19 +681,21 @@ class FieldGame:
         row = (my - oy) // self.cell_px
         if self.grid and 0 <= row < self.grid.size and 0 <= col < self.grid.size:
             cell = self.grid.cells[row][col]
-            if not cell.locked:
+            in_bookmark = self.bookmark_state is not None
+            if not cell.locked and not in_bookmark:
                 snap = self._snapshot()
                 self.undo_stack.append(snap)
                 if len(self.undo_stack) > 100:
                     self.undo_stack.pop(0)
-            self.grid.paint_cell(row, col, bookmark_mode=self.bookmark_state is not None)
-            # Collapse round-trips: if the board is back to a previously-seen
-            # state, remove all snapshots from that point up to the top.
-            current = self._snapshot()
-            for i in range(len(self.undo_stack) - 2, -1, -1):
-                if self.undo_stack[i] == current:
-                    del self.undo_stack[i:]
-                    break
+            self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
+            if not in_bookmark:
+                # Collapse round-trips: if the board is back to a previously-seen
+                # state, remove all snapshots from that point up to the top.
+                current = self._snapshot()
+                for i in range(len(self.undo_stack) - 2, -1, -1):
+                    if self.undo_stack[i] == current:
+                        del self.undo_stack[i:]
+                        break
             if self.grid.is_solved():
                 self.state = "won"
 
