@@ -85,6 +85,11 @@ TEXT_COLORS = {
     TENTATIVE_GREEN: C_TEXT_DARK,
     TENTATIVE_BLUE:  C_TEXT_DARK,
 }
+# Faded clue text — used when the region size exactly matches the clue value
+TEXT_FADED_COLORS = {
+    GREEN: (207, 111, 103),   # C_TEXT_DARK blended 20% into salmon
+    BLUE:  ( 63, 113, 156),   # C_TEXT_DARK blended 20% into steelblue
+}
 
 # Cycle table for bookmark mode (tentative paints)
 _BOOKMARK_CYCLE = {
@@ -388,6 +393,26 @@ class Grid:
                 if (nb.row, nb.col) not in visited:
                     stack.append((nb.row, nb.col))
         return region
+
+    def satisfied_clues(self) -> set[tuple[int, int]]:
+        """Return (row, col) of clue cells whose region size == clue value."""
+        result: set[tuple[int, int]] = set()
+        visited: set[tuple[int, int]] = set()
+        for r in range(self.size):
+            for c in range(self.size):
+                if (r, c) in visited:
+                    continue
+                cell = self.cells[r][c]
+                if cell.color in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE):
+                    continue
+                region = self.flood_fill(r, c, cell.color)
+                for x in region:
+                    visited.add((x.row, x.col))
+                size = len(region)
+                for x in region:
+                    if x.clue is not None and x.clue != "?" and x.clue == size:
+                        result.add((x.row, x.col))
+        return result
 
     # ------------------------------------------------------------------
     # Validation
@@ -858,6 +883,7 @@ class FieldGame:
         self.screen.blit(bt, bt.get_rect(center=bookmark_rect.center))
 
         # ---- Grid ----
+        satisfied = g.satisfied_clues()
         for r in range(g.size):
             for c in range(g.size):
                 cell = g.cells[r][c]
@@ -877,7 +903,11 @@ class FieldGame:
 
                 # Clue number
                 if cell.clue is not None:
-                    txt = f_clue.render(cell.clue_str(), True, TEXT_COLORS[cell.color])
+                    if (r, c) in satisfied:
+                        clue_color = TEXT_FADED_COLORS.get(cell.color, TEXT_COLORS[cell.color])
+                    else:
+                        clue_color = TEXT_COLORS[cell.color]
+                    txt = f_clue.render(cell.clue_str(), True, clue_color)
                     self.screen.blit(txt, txt.get_rect(center=rect.center))
 
         # ---- Status bar ----
