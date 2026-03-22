@@ -87,8 +87,13 @@ TEXT_COLORS = {
 }
 # Faded clue text — used when the region size exactly matches the clue value
 TEXT_FADED_COLORS = {
-    GREEN: (207, 111, 103),   # C_TEXT_DARK blended 20% into salmon
-    BLUE:  ( 63, 113, 156),   # C_TEXT_DARK blended 20% into steelblue
+    GREEN: (164,  95,  92),   # C_TEXT_DARK blended 40% into salmon
+    BLUE:  ( 56,  96, 132),   # C_TEXT_DARK blended 40% into steelblue
+}
+# Bookmark-mode clue text — dimmed to match the tentative / exploratory feel
+TEXT_BOOKMARK_COLORS = {
+    GREEN: (143,  87,  87),   # C_TEXT_DARK blended 50% into salmon
+    BLUE:  ( 53,  88, 120),   # C_TEXT_DARK blended 50% into steelblue
 }
 
 # Cycle table for bookmark mode (tentative paints)
@@ -903,7 +908,9 @@ class FieldGame:
 
                 # Clue number
                 if cell.clue is not None:
-                    if (r, c) in satisfied:
+                    if self.bookmark_state is not None:
+                        clue_color = TEXT_BOOKMARK_COLORS.get(cell.color, TEXT_COLORS[cell.color])
+                    elif (r, c) in satisfied:
                         clue_color = TEXT_FADED_COLORS.get(cell.color, TEXT_COLORS[cell.color])
                     else:
                         clue_color = TEXT_COLORS[cell.color]
