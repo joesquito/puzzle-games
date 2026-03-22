@@ -44,31 +44,31 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 # Palette
 # ---------------------------------------------------------------------------
 
-C_BG               = (235, 238, 248)
+C_BG               = (245, 240, 232)   # warm cream
 C_EMPTY            = (255, 255, 255)
 C_GREEN            = (250, 128, 114)   # salmon
 C_BLUE             = (70,  130, 180)   # steelblue
 C_TENTATIVE_GREEN  = (255, 200, 193)   # washed-out salmon (bookmark mode)
 C_TENTATIVE_BLUE   = (180, 210, 230)   # washed-out steelblue (bookmark mode)
-C_GRID_LINE   = (90,  90,  90)
-C_TEXT_LIGHT  = (255, 255, 255)   # clue text on colored cells
-C_TEXT_DARK   = (40,  40,  40)    # clue text on empty cells
+C_GRID_LINE   = (100,  85,  70)        # warm dark brown
+C_TEXT_LIGHT  = (255, 250, 240)        # clue text on colored cells
+C_TEXT_DARK   = (50,   35,  20)        # clue text on empty/light cells
 
-C_HEADER_BG   = (40,  70,  150)
-C_HEADER_TXT  = (255, 255, 255)
-C_HEADER_DIM  = (160, 190, 220)
+C_HEADER_BG   = (195, 145,  45)        # warm amber
+C_HEADER_TXT  = (255, 250, 240)
+C_HEADER_DIM  = (235, 210, 155)        # lighter amber
 
-C_BTN         = (40,  70,  150)
-C_BTN_HOVER   = (30,  55,  120)
-C_BTN_TXT     = (255, 255, 255)
-C_SEL_BG      = (255, 205,  55)
-C_SEL_TXT     = (40,  40,  40)
+C_BTN         = (195, 145,  45)        # amber
+C_BTN_HOVER   = (165, 120,  30)        # darker amber
+C_BTN_TXT     = (255, 250, 240)
+C_SEL_BG      = (250, 128, 114)        # salmon = active/selected
+C_SEL_TXT     = (80,   30,  25)
 
-C_STATUS_OK   = (20,  70,  180)
-C_STATUS_ERR  = (190, 50,  50)
-C_STATUS_DIM  = (100, 100, 100)
+C_STATUS_OK   = (70,  130, 180)        # steelblue
+C_STATUS_ERR  = (190,  60,  50)
+C_STATUS_DIM  = (140, 120, 100)        # warm gray
 
-C_WIN_OVERLAY = (70,  130, 180, 70)   # RGBA — needs SRCALPHA surface
+C_WIN_OVERLAY = (250, 128, 114, 70)    # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
 CELL_COLORS = {
