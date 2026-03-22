@@ -1,15 +1,43 @@
 """
 Streamlit web interface for the grid puzzle game.
 
-Each cell is a styled st.button. Region borders, cell colours, and running
-sum margins are all driven by per-button CSS targeting Streamlit's
-st-key-* classes (supported since Streamlit ≥ 1.29).
+Renders the board as an SVG (full visual fidelity: region borders, margin
+labels, running-sum subscripts, cell state decorations).  Cell clicks are
+detected via st-click-detector, which overlays transparent <a> tags on each
+cell and returns the href of the one that was clicked.
+
+Install:  pip install st-click-detector
+Run:      streamlit run streamlit_ui.py
 """
 import streamlit as st
+from st_click_detector import click_detector
 from puzzle.models import CellState, GameState
 from puzzle.boards import get_board
 
-CELL_H = 60   # px height of each cell button
+# ---------------------------------------------------------------------------
+# Layout constants (SVG pixels)
+# ---------------------------------------------------------------------------
+CELL_PX = 68
+MARGIN_PX = 72
+
+COLORS = {
+    "bg":            "#f5f5f0",
+    "cell_neutral":  "#ffffff",
+    "cell_elim":     "#d8d8d4",
+    "cell_circle":   "#cce5ff",
+    "grid_thin":     "#c8c8c4",
+    "region_border": "#1e1e1e",
+    "text_neutral":  "#1e1e1e",
+    "text_elim":     "#a0a0a0",
+    "text_circle":   "#1460bb",
+    "circle_stroke": "#1460bb",
+    "target":        "#3c3c3c",
+    "sum_ok":        "#1a961a",
+    "sum_over":      "#c81e1e",
+    "sum_pending":   "#5050c8",
+    "region_label":  "#b43c14",
+    "strike":        "#a0a0a0",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -20,17 +48,17 @@ def init_state(size: int) -> None:
     board = get_board(size)
     st.session_state.update({
         "board_size": size,
-        "board": board,
+        "board":      board,
         "cell_states": {(r, c): CellState.NEUTRAL
                         for r in range(size) for c in range(size)},
         "move_count": 0,
-        "won": False,
+        "won":        False,
     })
 
 
 def get_game() -> GameState:
     board = st.session_state["board"]
-    game = GameState(board=board)
+    game  = GameState(board=board)
     game.import_states(st.session_state["cell_states"])
     game.move_count = st.session_state["move_count"]
     return game
@@ -38,119 +66,144 @@ def get_game() -> GameState:
 
 def save_game(game: GameState) -> None:
     st.session_state["cell_states"] = game.export_states()
-    st.session_state["move_count"] = game.move_count
-    st.session_state["won"] = game.is_solved()
+    st.session_state["move_count"]  = game.move_count
+    st.session_state["won"]         = game.is_solved()
 
 
 # ---------------------------------------------------------------------------
-# CSS generation
+# SVG helpers
 # ---------------------------------------------------------------------------
 
-def build_css(board, states: dict) -> str:
-    size = board.size
-    parts: list[str] = []
+def _xy(row: int, col: int) -> tuple[int, int]:
+    return MARGIN_PX + col * CELL_PX, MARGIN_PX + row * CELL_PX
 
-    # Base styles: collapse column gaps so cell borders touch
-    parts.append(f"""
-<style>
-/* Collapse Streamlit column gaps for the game grid */
-.game-grid .stColumns {{
-    gap: 0 !important;
-}}
-.game-grid .stColumn {{
-    padding: 0 !important;
-    min-width: 0 !important;
-}}
-/* Per-cell button base */
-.game-grid button {{
-    border-radius: 0 !important;
-    width: 100% !important;
-    height: {CELL_H}px !important;
-    min-height: {CELL_H}px !important;
-    padding: 0 !important;
-    font-size: 20px !important;
-    font-weight: bold !important;
-    line-height: 1 !important;
-    white-space: pre-line !important;
-}}
-</style>
-""")
 
+def _region_border_segs(region) -> list[tuple]:
+    cs = set(region.cells)
+    segs = []
+    for r, c in region.cells:
+        x, y = _xy(r, c)
+        if (r - 1, c) not in cs: segs.append((x, y, x + CELL_PX, y))
+        if (r + 1, c) not in cs: segs.append((x, y + CELL_PX, x + CELL_PX, y + CELL_PX))
+        if (r, c - 1) not in cs: segs.append((x, y, x, y + CELL_PX))
+        if (r, c + 1) not in cs: segs.append((x + CELL_PX, y, x + CELL_PX, y + CELL_PX))
+    return segs
+
+
+# ---------------------------------------------------------------------------
+# SVG renderer
+# ---------------------------------------------------------------------------
+
+def render_svg(game: GameState, states: dict) -> str:
+    board = game.board
+    size  = board.size
+    W = MARGIN_PX + size * CELL_PX + 4
+    H = MARGIN_PX + size * CELL_PX + 4
+
+    ln: list[str] = []
+    ln.append(
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
+        f'style="background:{COLORS["bg"]};display:block;font-family:Arial,sans-serif">'
+    )
+
+    # --- Cell backgrounds ---
     for r in range(size):
         for c in range(size):
-            key = f"cell_{r}_{c}"
             state = states.get((r, c), CellState.NEUTRAL)
-            region = board.region_for_cell(r, c)
-            cell_set = set(region.cells) if region else set()
+            bg = {CellState.NEUTRAL:   COLORS["cell_neutral"],
+                  CellState.ELIMINATED: COLORS["cell_elim"],
+                  CellState.CIRCLED:   COLORS["cell_circle"]}[state]
+            x, y = _xy(r, c)
+            ln.append(f'<rect x="{x}" y="{y}" width="{CELL_PX}" height="{CELL_PX}" '
+                      f'fill="{bg}" stroke="{COLORS["grid_thin"]}" stroke-width="1"/>')
 
-            bg, fg = {
-                CellState.NEUTRAL:    ("#ffffff", "#1e1e1e"),
-                CellState.ELIMINATED: ("#d8d8d5", "#999999"),
-                CellState.CIRCLED:    ("#cce5ff", "#1460bb"),
-            }[state]
+    # --- Cell content (numbers + state decorations) ---
+    for r in range(size):
+        for c in range(size):
+            cell  = board.get_cell(r, c)
+            state = states.get((r, c), CellState.NEUTRAL)
+            x, y  = _xy(r, c)
+            cx    = x + CELL_PX // 2
+            cy    = y + CELL_PX // 2 + 8
 
-            def border(side_r, side_c):
-                return ("3px solid #1a1a1a" if (side_r, side_c) not in cell_set
-                        else "1px solid #c0bfba")
+            if state == CellState.ELIMINATED:
+                ln.append(f'<text x="{cx}" y="{cy}" text-anchor="middle" '
+                          f'font-size="24" font-weight="bold" '
+                          f'fill="{COLORS["text_elim"]}">{cell.value}</text>')
+                ln.append(f'<line x1="{x+8}" y1="{y+8}" x2="{x+CELL_PX-8}" '
+                          f'y2="{y+CELL_PX-8}" stroke="{COLORS["strike"]}" stroke-width="2"/>')
 
-            bt = border(r - 1, c)
-            bb = border(r + 1, c)
-            bl = border(r, c - 1)
-            br = border(r, c + 1)
+            elif state == CellState.CIRCLED:
+                r2 = CELL_PX // 2 - 6
+                ln.append(f'<ellipse cx="{cx}" cy="{cy-5}" rx="{r2}" ry="{r2}" '
+                          f'fill="none" stroke="{COLORS["circle_stroke"]}" stroke-width="2.5"/>')
+                ln.append(f'<text x="{cx}" y="{cy}" text-anchor="middle" '
+                          f'font-size="24" font-weight="bold" '
+                          f'fill="{COLORS["text_circle"]}">{cell.value}</text>')
 
-            parts.append(f"""<style>
-.st-key-{key} button {{
-    background: {bg} !important;
-    color: {fg} !important;
-    border-top: {bt} !important;
-    border-bottom: {bb} !important;
-    border-left: {bl} !important;
-    border-right: {br} !important;
-}}
-.st-key-{key} button:hover {{
-    filter: brightness(0.93) !important;
-    background: {bg} !important;
-}}
-</style>""")
+            else:
+                ln.append(f'<text x="{cx}" y="{cy}" text-anchor="middle" '
+                          f'font-size="24" font-weight="bold" '
+                          f'fill="{COLORS["text_neutral"]}">{cell.value}</text>')
 
-    return "\n".join(parts)
+    # --- Region borders (thick) ---
+    for region in board.regions:
+        for x1, y1, x2, y2 in _region_border_segs(region):
+            ln.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" '
+                      f'stroke="{COLORS["region_border"]}" stroke-width="3"/>')
 
+    # --- Region target labels ---
+    for region in board.regions:
+        lr, lc = region.label_cell()
+        x, y   = _xy(lr, lc)
+        ln.append(f'<text x="{x+3}" y="{y+12}" font-size="11" font-weight="bold" '
+                  f'fill="{COLORS["region_label"]}">{region.target}</text>')
 
-# ---------------------------------------------------------------------------
-# Cell label
-# ---------------------------------------------------------------------------
+    # --- Row margin labels ---
+    for r in range(size):
+        x, y   = _xy(r, 0)
+        cy     = y + CELL_PX // 2
+        target  = board.row_targets[r]
+        running = game.running_sum_row(r)
+        ln.append(f'<text x="{MARGIN_PX-8}" y="{cy}" text-anchor="end" '
+                  f'dominant-baseline="middle" font-size="15" font-weight="bold" '
+                  f'fill="{COLORS["target"]}">{target}</text>')
+        if running > 0:
+            col = (COLORS["sum_ok"]   if running == target else
+                   COLORS["sum_over"] if running > target  else
+                   COLORS["sum_pending"])
+            ln.append(f'<text x="{MARGIN_PX-8}" y="{cy+15}" text-anchor="end" '
+                      f'font-size="11" fill="{col}">{running}</text>')
 
-def cell_label(board, states: dict, r: int, c: int) -> str:
-    cell = board.get_cell(r, c)
-    state = states.get((r, c), CellState.NEUTRAL)
-    region = board.region_for_cell(r, c)
+    # --- Column margin labels ---
+    for c in range(size):
+        x, y    = _xy(0, c)
+        cx      = x + CELL_PX // 2
+        target  = board.col_targets[c]
+        running = game.running_sum_col(c)
+        ln.append(f'<text x="{cx}" y="{MARGIN_PX-10}" text-anchor="middle" '
+                  f'font-size="15" font-weight="bold" '
+                  f'fill="{COLORS["target"]}">{target}</text>')
+        if running > 0:
+            col = (COLORS["sum_ok"]   if running == target else
+                   COLORS["sum_over"] if running > target  else
+                   COLORS["sum_pending"])
+            ln.append(f'<text x="{cx+16}" y="{MARGIN_PX-10}" '
+                      f'font-size="11" fill="{col}">{running}</text>')
 
-    top_line = ""
-    if region and region.label_cell() == (r, c):
-        top_line = f"[{region.target}]\n"
+    # --- Transparent click targets (must be last so they sit on top) ---
+    for r in range(size):
+        for c in range(size):
+            x, y = _xy(r, c)
+            ln.append(
+                f'<a href="cell_{r}_{c}" style="cursor:pointer">'
+                f'<rect x="{x}" y="{y}" width="{CELL_PX}" height="{CELL_PX}" '
+                f'fill="transparent" stroke="none"/>'
+                f'</a>'
+            )
 
-    if state == CellState.ELIMINATED:
-        return f"{top_line}–{cell.value}–"
-    elif state == CellState.CIRCLED:
-        return f"{top_line}({cell.value})"
-    else:
-        return f"{top_line}{cell.value}"
-
-
-# ---------------------------------------------------------------------------
-# Margin helpers
-# ---------------------------------------------------------------------------
-
-def margin_html(target: int, running: int) -> str:
-    if running == 0:
-        sub = ""
-    elif running == target:
-        sub = f'<sub style="color:#1a961a;font-size:0.7em">{running}</sub>'
-    elif running > target:
-        sub = f'<sub style="color:#c81e1e;font-size:0.7em">{running}</sub>'
-    else:
-        sub = f'<sub style="color:#6464c8;font-size:0.7em">{running}</sub>'
-    return f'<span style="font-weight:bold;font-size:1em">{target}</span>{sub}'
+    ln.append("</svg>")
+    return "\n".join(ln)
 
 
 # ---------------------------------------------------------------------------
@@ -169,12 +222,12 @@ def main() -> None:
             or st.session_state["board_size"] != chosen_size):
         init_state(chosen_size)
 
-    game = get_game()
-    board = game.board
-    size = board.size
+    game   = get_game()
+    board  = game.board
+    size   = board.size
     states = st.session_state["cell_states"]
 
-    # Controls row
+    # Controls
     c1, c2 = st.columns([1, 5])
     with c1:
         if st.button("↺ Reset", use_container_width=True):
@@ -182,66 +235,31 @@ def main() -> None:
             st.rerun()
     with c2:
         st.caption(
-            "**1 click** → –strike– &nbsp;|&nbsp; "
-            "**2 clicks** → (circle) &nbsp;|&nbsp; "
-            "**3 clicks** → neutral &nbsp;|&nbsp; "
-            "Corner **[N]** = region target"
+            "**1 click** → strikethrough  |  **2 clicks** → circle  |  "
+            "**3 clicks** → neutral  |  Small red corner = region target"
         )
 
     if st.session_state.get("won"):
         st.success(f"🎉 Puzzle solved in {game.move_count} moves!")
 
-    # Inject per-cell CSS
-    st.markdown(build_css(board, states), unsafe_allow_html=True)
+    # SVG board with click detection
+    total_h = MARGIN_PX + size * CELL_PX + 8
+    svg     = render_svg(game, states)
+    clicked = click_detector(svg, height=total_h, key="board")
 
-    # ---- Column margin header row ----
-    margin_cols = st.columns([1] + [1] * size, gap="small")
-    with margin_cols[0]:
-        st.markdown("<div style='height:30px'></div>", unsafe_allow_html=True)
-    for c in range(size):
-        with margin_cols[c + 1]:
-            html = margin_html(board.col_targets[c], game.running_sum_col(c))
-            st.markdown(
-                f'<div style="text-align:center;font-size:14px;padding:2px 0">{html}</div>',
-                unsafe_allow_html=True,
-            )
-
-    # ---- Cell grid rows ----
-    with st.container():
-        st.markdown('<div class="game-grid">', unsafe_allow_html=True)
-        for r in range(size):
-            row_cols = st.columns([1] + [1] * size, gap="small")
-
-            # Row margin
-            with row_cols[0]:
-                html = margin_html(board.row_targets[r], game.running_sum_row(r))
-                st.markdown(
-                    f'<div style="text-align:right;font-size:14px;'
-                    f'height:{CELL_H}px;line-height:{CELL_H}px;padding-right:6px">'
-                    f'{html}</div>',
-                    unsafe_allow_html=True,
-                )
-
-            # Cell buttons
-            for c in range(size):
-                with row_cols[c + 1]:
-                    key = f"cell_{r}_{c}"
-                    label = cell_label(board, states, r, c)
-                    if st.button(label, key=key, use_container_width=True):
-                        game.cycle_cell(r, c)
-                        save_game(game)
-                        st.rerun()
-
-        st.markdown('</div>', unsafe_allow_html=True)
+    if clicked and clicked.startswith("cell_"):
+        parts = clicked.split("_")          # ["cell", r, c]
+        game.cycle_cell(int(parts[1]), int(parts[2]))
+        save_game(game)
+        st.rerun()
 
     # Legend
     st.markdown("---")
     st.markdown(
-        "**States:** `5` neutral &nbsp;·&nbsp; `–5–` eliminated &nbsp;·&nbsp; `(5)` circled  \n"
-        "**Margins:** target (large) + "
-        "<span style='color:#6464c8'>running sum</span> subscript — "
-        "turns <span style='color:#1a961a'>green</span> when correct, "
-        "<span style='color:#c81e1e'>red</span> if over",
+        "Margin: **target** + "
+        "<span style='color:#5050c8'>running sum</span> subscript "
+        "(turns <span style='color:#1a961a'>green</span> ✓ or "
+        "<span style='color:#c81e1e'>red</span> if over)",
         unsafe_allow_html=True,
     )
 
