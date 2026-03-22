@@ -649,6 +649,7 @@ class FieldGame:
         w = grid_px + PADDING * 2
         h = grid_px + HEADER_H + TOOLBAR_H + STATUS_H + PADDING * 2
         self._resize(w, h)
+        pygame.event.clear()  # discard stale events re-posted by the resize
         self.state = "playing"
 
     def _resize(self, w: int, h: int) -> None:
