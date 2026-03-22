@@ -15,86 +15,176 @@ from puzzle.models import CellState, GameState
 from puzzle.boards import get_board, list_puzzles
 
 # ---------------------------------------------------------------------------
-# Constants
+# Layout
 # ---------------------------------------------------------------------------
-CELL_SIZE = 70
-MARGIN = 90          # space for row/col labels (left and top)
-FONT_SIZE = 26
+CELL_SIZE    = 70
+MARGIN_LEFT  = 90    # left margin: row labels
+COL_LABEL_H  = 50    # top margin between control panel and grid: col labels
+BTN_H        = 28    # button height
+CTRL_ROW1_Y  = 8     # y of size + difficulty row
+CTRL_ROW2_Y  = 44    # y of prev / label / next / reset row
+CTRL_H       = 80    # total height of control panel
+MARGIN_TOP   = CTRL_H + COL_LABEL_H   # total y offset to grid top
+HINT_H       = 54    # bottom hint area (two lines)
+
+FONT_SIZE       = 26
 SMALL_FONT_SIZE = 16
-TINY_FONT_SIZE = 13
-BG_COLOR = (245, 245, 240)
-GRID_COLOR = (200, 200, 195)
-REGION_BORDER_COLOR = (50, 50, 50)
-CELL_NEUTRAL_BG = (255, 255, 255)
-CELL_ELIM_BG = (210, 210, 210)
-CELL_CIRCLE_BG = (210, 235, 255)
-TEXT_COLOR = (30, 30, 30)
-ELIM_TEXT_COLOR = (160, 160, 160)
-CIRCLE_COLOR = (40, 100, 200)
-TARGET_COLOR = (60, 60, 60)
-SUM_OK_COLOR = (30, 150, 30)
-SUM_OVER_COLOR = (200, 30, 30)
-SUM_PENDING_COLOR = (100, 100, 200)
-WIN_OVERLAY_COLOR = (50, 180, 50, 180)
-REGION_LABEL_COLOR = (180, 60, 20)
+TINY_FONT_SIZE  = 13
+
+# ---------------------------------------------------------------------------
+# Colours
+# ---------------------------------------------------------------------------
+BG_COLOR             = (245, 245, 240)
+GRID_COLOR           = (200, 200, 195)
+REGION_BORDER_COLOR  = (50, 50, 50)
+CELL_NEUTRAL_BG      = (255, 255, 255)
+CELL_ELIM_BG         = (210, 210, 210)
+CELL_CIRCLE_BG       = (210, 235, 255)
+TEXT_COLOR           = (30, 30, 30)
+ELIM_TEXT_COLOR      = (160, 160, 160)
+CIRCLE_COLOR         = (40, 100, 200)
+TARGET_COLOR         = (60, 60, 60)
+SUM_OK_COLOR         = (30, 150, 30)
+SUM_OVER_COLOR       = (200, 30, 30)
+SUM_PENDING_COLOR    = (100, 100, 200)
+WIN_OVERLAY_COLOR    = (50, 180, 50, 180)
+REGION_LABEL_COLOR   = (180, 60, 20)
+
+BTN_BG           = (220, 220, 215)
+BTN_ACTIVE_BG    = (70, 120, 200)
+BTN_DISABLED_BG  = (235, 235, 230)
+BTN_TEXT_COL     = (30, 30, 30)
+BTN_ACTIVE_TEXT  = (255, 255, 255)
+BTN_DISABLED_TEXT = (180, 180, 180)
+BTN_BORDER       = (175, 175, 170)
+
+DIFF_FILTERS = [None, "easy", "medium"]   # None = Any
 
 
 # ---------------------------------------------------------------------------
-# Helpers
+# Button widget
+# ---------------------------------------------------------------------------
+
+def _draw_btn(screen, font, rect, label, *, active=False, disabled=False):
+    if disabled:
+        bg, fg, border = BTN_DISABLED_BG, BTN_DISABLED_TEXT, BTN_BORDER
+    elif active:
+        bg, fg, border = BTN_ACTIVE_BG, BTN_ACTIVE_TEXT, BTN_ACTIVE_BG
+    else:
+        bg, fg, border = BTN_BG, BTN_TEXT_COL, BTN_BORDER
+    pygame.draw.rect(screen, bg, rect, border_radius=5)
+    pygame.draw.rect(screen, border, rect, 1, border_radius=5)
+    surf = font.render(label, True, fg)
+    screen.blit(surf, surf.get_rect(center=rect.center))
+    return rect
+
+
+# ---------------------------------------------------------------------------
+# Control panel (drawn above grid each frame; returns rects for hit-testing)
+# ---------------------------------------------------------------------------
+
+def draw_controls(screen, small_font, grid_x, grid_w,
+                  current_size, diff_filter, filtered_pos, total, difficulty):
+    rects = {}
+    GAP = 6
+
+    # ── Row 1: size buttons (left) + difficulty buttons (right) ──────────
+    y1 = CTRL_ROW1_Y
+
+    # Size
+    bw = 52
+    rects["btn_6"] = _draw_btn(screen, small_font,
+        pygame.Rect(grid_x, y1, bw, BTN_H), "6×6", active=(current_size == 6))
+    rects["btn_8"] = _draw_btn(screen, small_font,
+        pygame.Rect(grid_x + bw + GAP, y1, bw, BTN_H), "8×8",
+        active=(current_size == 8))
+
+    # Difficulty (right-aligned to grid)
+    dw = 64
+    dx = grid_x + grid_w - 3 * dw - 2 * GAP
+    rects["btn_any"] = _draw_btn(screen, small_font,
+        pygame.Rect(dx, y1, dw, BTN_H), "Any",
+        active=(diff_filter is None))
+    rects["btn_easy"] = _draw_btn(screen, small_font,
+        pygame.Rect(dx + dw + GAP, y1, dw, BTN_H), "Easy",
+        active=(diff_filter == "easy"))
+    rects["btn_medium"] = _draw_btn(screen, small_font,
+        pygame.Rect(dx + 2 * (dw + GAP), y1, dw, BTN_H), "Medium",
+        active=(diff_filter == "medium"))
+
+    # ── Row 2: ← Prev | centred label | Next → | ↺ Reset ─────────────────
+    y2 = CTRL_ROW2_Y
+    nw = 72   # nav button width
+    rw = 72   # reset button width
+
+    rects["btn_prev"] = _draw_btn(screen, small_font,
+        pygame.Rect(grid_x, y2, nw, BTN_H), "← Prev",
+        disabled=(filtered_pos == 0))
+    rects["btn_next"] = _draw_btn(screen, small_font,
+        pygame.Rect(grid_x + grid_w - rw - GAP - nw, y2, nw, BTN_H), "Next →",
+        disabled=(filtered_pos == total - 1))
+    rects["btn_reset"] = _draw_btn(screen, small_font,
+        pygame.Rect(grid_x + grid_w - rw, y2, rw, BTN_H), "↺ Reset")
+
+    # Centre label between Prev and Next
+    prev_right = grid_x + nw + GAP
+    next_left  = grid_x + grid_w - rw - GAP - nw
+    label_cx   = (prev_right + next_left) // 2
+    badge      = difficulty
+    lbl = small_font.render(
+        f"Puzzle {filtered_pos + 1} of {total}   [{badge}]", True, TARGET_COLOR)
+    screen.blit(lbl, lbl.get_rect(center=(label_cx, y2 + BTN_H // 2)))
+
+    return rects
+
+
+# ---------------------------------------------------------------------------
+# Geometry helpers
 # ---------------------------------------------------------------------------
 
 def cell_rect(row: int, col: int) -> pygame.Rect:
-    x = MARGIN + col * CELL_SIZE
-    y = MARGIN + row * CELL_SIZE
-    return pygame.Rect(x, y, CELL_SIZE, CELL_SIZE)
+    return pygame.Rect(
+        MARGIN_LEFT + col * CELL_SIZE,
+        MARGIN_TOP  + row * CELL_SIZE,
+        CELL_SIZE, CELL_SIZE)
 
 
-def get_cell_from_pos(pos: tuple[int, int], size: int) -> tuple[int, int] | None:
+def get_cell_from_pos(pos, size):
     x, y = pos
-    col = (x - MARGIN) // CELL_SIZE
-    row = (y - MARGIN) // CELL_SIZE
-    if 0 <= row < size and 0 <= col < size:
-        if x >= MARGIN and y >= MARGIN:
-            return row, col
+    col = (x - MARGIN_LEFT) // CELL_SIZE
+    row = (y - MARGIN_TOP)  // CELL_SIZE
+    if 0 <= row < size and 0 <= col < size and x >= MARGIN_LEFT and y >= MARGIN_TOP:
+        return row, col
     return None
 
 
-def get_region_border_segments(region, board_size: int) -> list[tuple]:
-    """
-    Return line segments that form the outer border of a region.
-    Each segment is ((x1,y1),(x2,y2)) in screen coordinates.
-    """
+def get_region_border_segments(region, board_size):
     cell_set = set(region.cells)
     segments = []
     for (r, c) in region.cells:
-        x = MARGIN + c * CELL_SIZE
-        y = MARGIN + r * CELL_SIZE
-        # Top edge: draw if cell above is NOT in region
+        x = MARGIN_LEFT + c * CELL_SIZE
+        y = MARGIN_TOP  + r * CELL_SIZE
         if (r - 1, c) not in cell_set:
             segments.append(((x, y), (x + CELL_SIZE, y)))
-        # Bottom edge
         if (r + 1, c) not in cell_set:
             segments.append(((x, y + CELL_SIZE), (x + CELL_SIZE, y + CELL_SIZE)))
-        # Left edge
         if (r, c - 1) not in cell_set:
             segments.append(((x, y), (x, y + CELL_SIZE)))
-        # Right edge
         if (r, c + 1) not in cell_set:
             segments.append(((x + CELL_SIZE, y), (x + CELL_SIZE, y + CELL_SIZE)))
     return segments
 
 
 # ---------------------------------------------------------------------------
-# Drawing
+# Board drawing
 # ---------------------------------------------------------------------------
 
-def draw_board(screen: pygame.Surface, game: GameState,
-               font, small_font, tiny_font) -> None:
+def draw_board(screen, game, font, small_font, tiny_font):
     board = game.board
-    size = board.size
+    size  = board.size
     screen.fill(BG_COLOR)
 
-    # --- Cell backgrounds ---
+    # Cell backgrounds
     for r in range(size):
         for c in range(size):
             cell = board.get_cell(r, c)
@@ -107,26 +197,23 @@ def draw_board(screen: pygame.Surface, game: GameState,
                 bg = CELL_CIRCLE_BG
             pygame.draw.rect(screen, bg, rect)
 
-    # --- Thin grid lines (intra-region) ---
+    # Thin grid lines
     for r in range(size):
         for c in range(size):
-            rect = cell_rect(r, c)
-            pygame.draw.rect(screen, GRID_COLOR, rect, 1)
+            pygame.draw.rect(screen, GRID_COLOR, cell_rect(r, c), 1)
 
-    # --- Region borders (thick) ---
+    # Region borders (thick)
     for region in board.regions:
         for seg in get_region_border_segments(region, size):
             pygame.draw.line(screen, REGION_BORDER_COLOR, seg[0], seg[1], 3)
 
-    # --- Cell content ---
+    # Cell content
     for r in range(size):
         for c in range(size):
             cell = board.get_cell(r, c)
             rect = cell_rect(r, c)
             cx, cy = rect.center
-
             if cell.state == CellState.ELIMINATED:
-                # Draw number in gray with diagonal strikethrough
                 surf = font.render(str(cell.value), True, ELIM_TEXT_COLOR)
                 screen.blit(surf, surf.get_rect(center=(cx, cy)))
                 pygame.draw.line(screen, ELIM_TEXT_COLOR,
@@ -140,68 +227,67 @@ def draw_board(screen: pygame.Surface, game: GameState,
                 surf = font.render(str(cell.value), True, TEXT_COLOR)
                 screen.blit(surf, surf.get_rect(center=(cx, cy)))
 
-    # --- Region target labels (upper-left corner of label cell) ---
+    # Region target labels (tiny, upper-left of label cell)
     for region in board.regions:
         lr, lc = region.label_cell()
         rect = cell_rect(lr, lc)
         lbl = tiny_font.render(str(region.target), True, REGION_LABEL_COLOR)
         screen.blit(lbl, (rect.left + 3, rect.top + 2))
 
-    # --- Row margin labels ---
+    # Row margin labels
     for r in range(size):
-        rect = cell_rect(r, 0)
-        cy = rect.centery
-        target = board.row_targets[r]
+        rect    = cell_rect(r, 0)
+        cy      = rect.centery
+        target  = board.row_targets[r]
         running = game.running_sum_row(r)
-
-        # Target
-        t_surf = small_font.render(str(target), True, TARGET_COLOR)
-        screen.blit(t_surf, t_surf.get_rect(midright=(MARGIN - 8, cy - 6)))
-
-        # Running sum subscript
+        t_surf  = small_font.render(str(target), True, TARGET_COLOR)
+        screen.blit(t_surf, t_surf.get_rect(midright=(MARGIN_LEFT - 8, cy - 6)))
         if running > 0:
-            color = SUM_OK_COLOR if running == target else (
+            color  = SUM_OK_COLOR if running == target else (
                 SUM_OVER_COLOR if running > target else SUM_PENDING_COLOR)
             r_surf = tiny_font.render(str(running), True, color)
-            screen.blit(r_surf, r_surf.get_rect(midright=(MARGIN - 8, cy + 9)))
+            screen.blit(r_surf, r_surf.get_rect(midright=(MARGIN_LEFT - 8, cy + 9)))
 
-    # --- Column margin labels ---
+    # Column margin labels
     for c in range(size):
-        rect = cell_rect(0, c)
-        cx = rect.centerx
-        target = board.col_targets[c]
+        rect    = cell_rect(0, c)
+        cx      = rect.centerx
+        target  = board.col_targets[c]
         running = game.running_sum_col(c)
-
-        t_surf = small_font.render(str(target), True, TARGET_COLOR)
-        screen.blit(t_surf, t_surf.get_rect(midbottom=(cx - 5, MARGIN - 6)))
-
+        t_surf  = small_font.render(str(target), True, TARGET_COLOR)
+        screen.blit(t_surf, t_surf.get_rect(midbottom=(cx - 5, MARGIN_TOP - 6)))
         if running > 0:
-            color = SUM_OK_COLOR if running == target else (
+            color  = SUM_OK_COLOR if running == target else (
                 SUM_OVER_COLOR if running > target else SUM_PENDING_COLOR)
             r_surf = tiny_font.render(str(running), True, color)
-            screen.blit(r_surf, r_surf.get_rect(midbottom=(cx + 10, MARGIN - 6)))
+            screen.blit(r_surf, r_surf.get_rect(midbottom=(cx + 10, MARGIN_TOP - 6)))
 
-    # --- Hint bar at bottom ---
-    hint = small_font.render(
-        "Click: strike | 2×click: circle | [/]: prev/next | D: difficulty | R=reset | 6/8=size | Esc=quit",
-        True, (130, 130, 130))
-    total_h = MARGIN + size * CELL_SIZE
-    screen.blit(hint, hint.get_rect(midbottom=(MARGIN + size * CELL_SIZE // 2,
-                                                total_h + 30)))
+    # Hint bar — two lines so nothing runs off the edge
+    hint_cx    = MARGIN_LEFT + size * CELL_SIZE // 2
+    grid_bot   = MARGIN_TOP + size * CELL_SIZE
+    h1 = tiny_font.render(
+        "Click: strikethrough  |  2 clicks: circle  |  3 clicks: neutral"
+        "  |  Small red corner = region target",
+        True, (150, 150, 145))
+    h2 = tiny_font.render(
+        "[/]: prev/next  |  D: cycle difficulty  |  R: reset  |  6/8: switch size  |  Esc: quit",
+        True, (150, 150, 145))
+    screen.blit(h1, h1.get_rect(midbottom=(hint_cx, grid_bot + 24)))
+    screen.blit(h2, h2.get_rect(midbottom=(hint_cx, grid_bot + 42)))
 
 
-def draw_win_overlay(screen: pygame.Surface, game: GameState, font) -> None:
+def draw_win_overlay(screen, game, font):
     size = game.board.size
-    w = size * CELL_SIZE
-    h = size * CELL_SIZE
+    w    = size * CELL_SIZE
+    h    = size * CELL_SIZE
     overlay = pygame.Surface((w, h), pygame.SRCALPHA)
     overlay.fill(WIN_OVERLAY_COLOR)
-    screen.blit(overlay, (MARGIN, MARGIN))
+    screen.blit(overlay, (MARGIN_LEFT, MARGIN_TOP))
+    cx = MARGIN_LEFT + w // 2
+    cy = MARGIN_TOP  + h // 2
     msg = font.render("Puzzle Solved!", True, (255, 255, 255))
-    cx = MARGIN + w // 2
-    cy = MARGIN + h // 2
     screen.blit(msg, msg.get_rect(center=(cx, cy)))
-    sub = font.render(f"Moves: {game.move_count}   [/]=next  R=reset", True, (220, 255, 220))
+    sub = font.render(f"Moves: {game.move_count}   Next → or ↺ Reset", True, (220, 255, 220))
     screen.blit(sub, sub.get_rect(center=(cx, cy + 40)))
 
 
@@ -213,20 +299,6 @@ def _get_difficulty(size: int, idx: int) -> str:
         return "easy"
 
 
-DIFF_FILTERS = [None, "easy", "medium"]   # None = Any
-
-
-def draw_puzzle_label(screen: pygame.Surface, small_font,
-                      pos: int, total: int, difficulty: str,
-                      diff_filter) -> None:
-    badge       = difficulty
-    filter_name = "Any" if diff_filter is None else diff_filter.capitalize()
-    text = small_font.render(
-        f"Puzzle {pos + 1}/{total}  [{badge}]  |  D: {filter_name}",
-        True, TARGET_COLOR)
-    screen.blit(text, (MARGIN, 6))
-
-
 # ---------------------------------------------------------------------------
 # Main loop
 # ---------------------------------------------------------------------------
@@ -234,10 +306,10 @@ def draw_puzzle_label(screen: pygame.Surface, small_font,
 def main() -> None:
     pygame.init()
 
-    current_size  = 6
-    diff_filter   = None   # None=Any, "easy", "medium"
-    all_indices   = list_puzzles(current_size, diff_filter)
-    filtered_pos  = 0   # position within all_indices
+    current_size = 6
+    diff_filter  = None
+    all_indices  = list_puzzles(current_size, diff_filter)
+    filtered_pos = 0
 
     def _rebuild_list():
         nonlocal all_indices, filtered_pos
@@ -253,70 +325,105 @@ def main() -> None:
     won = False
 
     def make_window():
-        size = game.board.size
-        w = MARGIN + size * CELL_SIZE + 20
-        h = MARGIN + size * CELL_SIZE + 50
+        w = MARGIN_LEFT + game.board.size * CELL_SIZE + 20
+        h = MARGIN_TOP  + game.board.size * CELL_SIZE + HINT_H
         return pygame.display.set_mode((w, h))
 
     screen = make_window()
     pygame.display.set_caption("Grid Puzzle")
     clock = pygame.time.Clock()
 
-    font = pygame.font.SysFont("Arial", FONT_SIZE, bold=True)
+    font       = pygame.font.SysFont("Arial", FONT_SIZE, bold=True)
     small_font = pygame.font.SysFont("Arial", SMALL_FONT_SIZE)
-    tiny_font = pygame.font.SysFont("Arial", TINY_FONT_SIZE)
+    tiny_font  = pygame.font.SysFont("Arial", TINY_FONT_SIZE)
+
+    ctrl_rects: dict = {}
 
     while True:
+        grid_w = game.board.size * CELL_SIZE
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                pygame.quit(); sys.exit()
 
+            # ── Keyboard shortcuts ────────────────────────────────────────
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    pygame.quit()
-                    sys.exit()
+                    pygame.quit(); sys.exit()
                 elif event.key == pygame.K_r:
-                    game.reset()
-                    won = False
+                    game.reset(); won = False
                 elif event.key == pygame.K_6:
-                    current_size = 6
-                    _rebuild_list()
+                    current_size = 6; _rebuild_list()
                     game, current_diff = _load_puzzle()
-                    screen = make_window()
-                    won = False
+                    screen = make_window(); won = False
                 elif event.key == pygame.K_8:
-                    current_size = 8
-                    _rebuild_list()
+                    current_size = 8; _rebuild_list()
                     game, current_diff = _load_puzzle()
-                    screen = make_window()
-                    won = False
+                    screen = make_window(); won = False
                 elif event.key == pygame.K_d:
                     diff_filter = DIFF_FILTERS[
                         (DIFF_FILTERS.index(diff_filter) + 1) % len(DIFF_FILTERS)]
                     _rebuild_list()
-                    game, current_diff = _load_puzzle()
-                    won = False
+                    game, current_diff = _load_puzzle(); won = False
                 elif event.key == pygame.K_LEFTBRACKET and filtered_pos > 0:
                     filtered_pos -= 1
-                    game, current_diff = _load_puzzle()
-                    won = False
-                elif event.key == pygame.K_RIGHTBRACKET and filtered_pos < len(all_indices) - 1:
+                    game, current_diff = _load_puzzle(); won = False
+                elif event.key == pygame.K_RIGHTBRACKET \
+                        and filtered_pos < len(all_indices) - 1:
                     filtered_pos += 1
-                    game, current_diff = _load_puzzle()
-                    won = False
+                    game, current_diff = _load_puzzle(); won = False
 
+            # ── Mouse clicks ──────────────────────────────────────────────
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                if not won:
-                    rc = get_cell_from_pos(event.pos, game.board.size)
+                p = event.pos
+                R = pygame.Rect(0, 0, 0, 0)   # sentinel for missing keys
+
+                if ctrl_rects.get("btn_6", R).collidepoint(p):
+                    current_size = 6; _rebuild_list()
+                    game, current_diff = _load_puzzle()
+                    screen = make_window(); won = False
+
+                elif ctrl_rects.get("btn_8", R).collidepoint(p):
+                    current_size = 8; _rebuild_list()
+                    game, current_diff = _load_puzzle()
+                    screen = make_window(); won = False
+
+                elif ctrl_rects.get("btn_any", R).collidepoint(p):
+                    diff_filter = None; _rebuild_list()
+                    game, current_diff = _load_puzzle(); won = False
+
+                elif ctrl_rects.get("btn_easy", R).collidepoint(p):
+                    diff_filter = "easy"; _rebuild_list()
+                    game, current_diff = _load_puzzle(); won = False
+
+                elif ctrl_rects.get("btn_medium", R).collidepoint(p):
+                    diff_filter = "medium"; _rebuild_list()
+                    game, current_diff = _load_puzzle(); won = False
+
+                elif ctrl_rects.get("btn_prev", R).collidepoint(p) \
+                        and filtered_pos > 0:
+                    filtered_pos -= 1
+                    game, current_diff = _load_puzzle(); won = False
+
+                elif ctrl_rects.get("btn_next", R).collidepoint(p) \
+                        and filtered_pos < len(all_indices) - 1:
+                    filtered_pos += 1
+                    game, current_diff = _load_puzzle(); won = False
+
+                elif ctrl_rects.get("btn_reset", R).collidepoint(p):
+                    game.reset(); won = False
+
+                elif not won:
+                    rc = get_cell_from_pos(p, game.board.size)
                     if rc:
                         game.cycle_cell(*rc)
                         if game.is_solved():
                             won = True
 
         draw_board(screen, game, font, small_font, tiny_font)
-        draw_puzzle_label(screen, small_font, filtered_pos,
-                          len(all_indices), current_diff, diff_filter)
+        ctrl_rects = draw_controls(
+            screen, small_font, MARGIN_LEFT, grid_w,
+            current_size, diff_filter, filtered_pos, len(all_indices), current_diff)
         if won:
             draw_win_overlay(screen, game, font)
 
