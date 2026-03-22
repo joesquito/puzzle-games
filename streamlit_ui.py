@@ -12,7 +12,7 @@ import streamlit.components.v1 as components
 from pathlib import Path
 
 from puzzle.models import CellState, GameState
-from puzzle.boards import get_board
+from puzzle.boards import get_board, list_puzzles
 
 # ---------------------------------------------------------------------------
 # Custom board component
@@ -27,16 +27,17 @@ _board_component = components.declare_component(
 # Session state helpers
 # ---------------------------------------------------------------------------
 
-def init_state(size: int) -> None:
-    board = get_board(size)
+def init_state(size: int, puzzle_index: int = 0) -> None:
+    board = get_board(size, puzzle_index)
     st.session_state.update({
-        "board_size":  size,
-        "board":       board,
-        "cell_states": {(r, c): CellState.NEUTRAL
-                        for r in range(size) for c in range(size)},
-        "move_count":  0,
-        "won":         False,
-        "click_seq":   0,
+        "board_size":    size,
+        "puzzle_index":  puzzle_index,
+        "board":         board,
+        "cell_states":   {(r, c): CellState.NEUTRAL
+                          for r in range(size) for c in range(size)},
+        "move_count":    0,
+        "won":           False,
+        "click_seq":     0,
     })
 
 
@@ -63,29 +64,25 @@ def _board_args(game: GameState) -> dict:
     size   = board.size
     states = game.export_states()
 
-    # Which cell carries each region's target label
     label_cells: dict[tuple, int] = {}
     for region in board.regions:
         lr, lc = region.label_cell()
         label_cells[(lr, lc)] = region.target
 
-    # Flat cell list (row-major)
     cells = []
     for r in range(size):
         for c in range(size):
             cell = board.get_cell(r, c)
             cells.append({
                 "value":        cell.value,
-                "region_label": label_cells.get((r, c)),  # None or int
+                "region_label": label_cells.get((r, c)),
             })
 
-    # Cell states: JSON-serialisable string keys + lowercase state names
     cell_states = {
         f"{r}_{c}": states[(r, c)].name.lower()
         for r in range(size) for c in range(size)
     }
 
-    # Per-cell border flags (thick where crossing a region boundary)
     region_borders: dict[str, dict] = {}
     for r in range(size):
         for c in range(size):
@@ -122,34 +119,82 @@ def main() -> None:
     st.set_page_config(page_title="Grid Puzzle", layout="centered")
     st.title("Grid Puzzle")
 
-    # Board size selector
-    size_choice = st.radio("Board size", ["6×6", "8×8"], horizontal=True)
-    chosen_size = 6 if size_choice == "6×6" else 8
-
-    if ("board_size" not in st.session_state
-            or st.session_state["board_size"] != chosen_size):
-        init_state(chosen_size)
-
-    game = get_game()
-    size = game.board.size
-
-    # Controls
-    c1, c2 = st.columns([1, 5])
-    with c1:
-        if st.button("↺ Reset", use_container_width=True):
-            init_state(size)
-            st.rerun()
-    with c2:
-        st.caption(
-            "**1 click** → strikethrough  |  **2 clicks** → circle  |  "
-            "**3 clicks** → neutral  |  Small red corner = region target"
+    # ── Top controls: size + difficulty filter ────────────────────────────
+    col_size, col_diff = st.columns([1, 2])
+    with col_size:
+        size_choice = st.radio("Size", ["6×6", "8×8"], horizontal=True,
+                               label_visibility="collapsed")
+    with col_diff:
+        diff_choice = st.radio(
+            "Difficulty", ["Any", "Easy", "Medium"],
+            horizontal=True, label_visibility="collapsed",
         )
 
-    if st.session_state.get("won"):
-        st.success(f"🎉 Puzzle solved in {game.move_count} moves!")
+    chosen_size = 6 if size_choice == "6×6" else 8
+    diff_filter = None if diff_choice == "Any" else diff_choice.lower()
 
-    # Board widget — returns {cell: "r_c", seq: N} on click, else None
-    board_h = 64 + size * 68 + 20   # approximate height for the iframe
+    # Compute the filtered list of puzzle indices for navigation
+    filtered = list_puzzles(chosen_size, diff_filter)
+    if not filtered:
+        filtered = list_puzzles(chosen_size)  # fallback: ignore filter
+
+    # Detect size or difficulty change → reinitialise at puzzle 0
+    prev_size   = st.session_state.get("board_size")
+    prev_filter = st.session_state.get("diff_filter")
+    if prev_size != chosen_size or prev_filter != diff_filter:
+        st.session_state["diff_filter"]  = diff_filter
+        st.session_state["filtered_pos"] = 0
+        init_state(chosen_size, filtered[0])
+
+    filtered_pos = st.session_state.get("filtered_pos", 0)
+    filtered_pos = max(0, min(filtered_pos, len(filtered) - 1))
+    puzzle_index = filtered[filtered_pos]
+
+    # ── Puzzle navigation row ─────────────────────────────────────────────
+    from puzzle.puzzle_catalog import CATALOG  # noqa: PLC0415
+    current_diff = CATALOG[chosen_size][puzzle_index]["difficulty"]
+    diff_badge   = "🟢 easy" if current_diff == "easy" else "🟡 medium"
+
+    nav_prev, nav_label, nav_next, nav_reset = st.columns([1, 3, 1, 1])
+    with nav_prev:
+        if st.button("← Prev", use_container_width=True,
+                     disabled=filtered_pos == 0):
+            filtered_pos -= 1
+            st.session_state["filtered_pos"] = filtered_pos
+            init_state(chosen_size, filtered[filtered_pos])
+            st.rerun()
+    with nav_label:
+        st.markdown(
+            f"<div style='text-align:center;padding-top:6px'>"
+            f"Puzzle {filtered_pos + 1} of {len(filtered)} &nbsp; {diff_badge}"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    with nav_next:
+        if st.button("Next →", use_container_width=True,
+                     disabled=filtered_pos == len(filtered) - 1):
+            filtered_pos += 1
+            st.session_state["filtered_pos"] = filtered_pos
+            init_state(chosen_size, filtered[filtered_pos])
+            st.rerun()
+    with nav_reset:
+        if st.button("↺ Reset", use_container_width=True):
+            init_state(chosen_size, puzzle_index)
+            st.rerun()
+
+    # Hint line
+    st.caption(
+        "**1 click** → strikethrough  |  **2 clicks** → circle  |  "
+        "**3 clicks** → neutral  |  Small red corner = region target"
+    )
+
+    if st.session_state.get("won"):
+        st.success(f"🎉 Puzzle solved in {st.session_state['move_count']} moves!")
+
+    # ── Board widget ──────────────────────────────────────────────────────
+    game   = get_game()
+    size   = game.board.size
+    board_h = 64 + size * 68 + 20
     result  = _board_component(**_board_args(game), key="board_grid",
                                default=None, height=board_h)
 
@@ -162,7 +207,7 @@ def main() -> None:
             save_game(game)
             st.rerun()
 
-    # Legend
+    # ── Legend ────────────────────────────────────────────────────────────
     st.markdown("---")
     st.markdown(
         "Margin: **target** + "
