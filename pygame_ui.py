@@ -2,15 +2,16 @@
 Pygame desktop interface for the grid puzzle game.
 
 Controls:
-  Left-click  – cycle cell state: neutral → eliminated → circled → neutral
-  R           – reset puzzle
-  6 / 8       – switch to 6×6 / 8×8 board
-  Escape      – quit
+  Left-click      – cycle cell state: neutral → eliminated → circled → neutral
+  [ / ]           – previous / next puzzle
+  R               – reset current puzzle
+  6 / 8           – switch to 6×6 / 8×8 board (resets to puzzle 1)
+  Escape          – quit
 """
 import sys
 import pygame
 from puzzle.models import CellState, GameState
-from puzzle.boards import get_board
+from puzzle.boards import get_board, list_puzzles
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -181,7 +182,7 @@ def draw_board(screen: pygame.Surface, game: GameState,
 
     # --- Hint bar at bottom ---
     hint = small_font.render(
-        "Click: strike | 2× click: circle | R=reset | 6/8=size | Esc=quit",
+        "Click: strike | 2×click: circle | [/]: prev/next | R=reset | 6/8=size | Esc=quit",
         True, (130, 130, 130))
     total_h = MARGIN + size * CELL_SIZE
     screen.blit(hint, hint.get_rect(midbottom=(MARGIN + size * CELL_SIZE // 2,
@@ -199,8 +200,24 @@ def draw_win_overlay(screen: pygame.Surface, game: GameState, font) -> None:
     cx = MARGIN + w // 2
     cy = MARGIN + h // 2
     screen.blit(msg, msg.get_rect(center=(cx, cy)))
-    sub = font.render(f"Moves: {game.move_count}   R=reset", True, (220, 255, 220))
+    sub = font.render(f"Moves: {game.move_count}   [/]=next  R=reset", True, (220, 255, 220))
     screen.blit(sub, sub.get_rect(center=(cx, cy + 40)))
+
+
+def _get_difficulty(size: int, idx: int) -> str:
+    try:
+        from puzzle.puzzle_catalog import CATALOG  # noqa: PLC0415
+        return CATALOG[size][idx]["difficulty"]
+    except Exception:
+        return "easy"
+
+
+def draw_puzzle_label(screen: pygame.Surface, small_font,
+                      pos: int, total: int, difficulty: str) -> None:
+    badge = "easy" if difficulty == "easy" else "medium"
+    text  = small_font.render(
+        f"Puzzle {pos + 1}/{total}  [{badge}]", True, TARGET_COLOR)
+    screen.blit(text, (MARGIN, 6))
 
 
 # ---------------------------------------------------------------------------
@@ -209,8 +226,17 @@ def draw_win_overlay(screen: pygame.Surface, game: GameState, font) -> None:
 
 def main() -> None:
     pygame.init()
-    current_size = 6
-    game = GameState(board=get_board(current_size))
+
+    current_size  = 6
+    all_indices   = list_puzzles(current_size)
+    filtered_pos  = 0   # position within all_indices
+
+    def _load_puzzle():
+        idx  = all_indices[filtered_pos]
+        diff = _get_difficulty(current_size, idx)
+        return GameState(board=get_board(current_size, idx)), diff
+
+    game, current_diff = _load_puzzle()
     won = False
 
     def make_window():
@@ -242,13 +268,25 @@ def main() -> None:
                     won = False
                 elif event.key == pygame.K_6:
                     current_size = 6
-                    game = GameState(board=get_board(6))
+                    all_indices  = list_puzzles(current_size)
+                    filtered_pos = 0
+                    game, current_diff = _load_puzzle()
                     screen = make_window()
                     won = False
                 elif event.key == pygame.K_8:
                     current_size = 8
-                    game = GameState(board=get_board(8))
+                    all_indices  = list_puzzles(current_size)
+                    filtered_pos = 0
+                    game, current_diff = _load_puzzle()
                     screen = make_window()
+                    won = False
+                elif event.key == pygame.K_LEFTBRACKET and filtered_pos > 0:
+                    filtered_pos -= 1
+                    game, current_diff = _load_puzzle()
+                    won = False
+                elif event.key == pygame.K_RIGHTBRACKET and filtered_pos < len(all_indices) - 1:
+                    filtered_pos += 1
+                    game, current_diff = _load_puzzle()
                     won = False
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -260,6 +298,8 @@ def main() -> None:
                             won = True
 
         draw_board(screen, game, font, small_font, tiny_font)
+        draw_puzzle_label(screen, small_font, filtered_pos,
+                          len(all_indices), current_diff)
         if won:
             draw_win_overlay(screen, game, font)
 

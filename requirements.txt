@@ -1,3 +1,2 @@
 pygame>=2.5.0
 streamlit>=1.35.0
-st-click-detector>=0.1.3
