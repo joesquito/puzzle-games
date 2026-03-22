@@ -44,29 +44,29 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 # Palette
 # ---------------------------------------------------------------------------
 
-C_BG               = (245, 240, 232)   # warm cream
+C_BG               = (255, 248, 235)   # creamy white
 C_EMPTY            = (255, 255, 255)
 C_GREEN            = (250, 128, 114)   # salmon
 C_BLUE             = (70,  130, 180)   # steelblue
 C_TENTATIVE_GREEN  = (255, 200, 193)   # washed-out salmon (bookmark mode)
 C_TENTATIVE_BLUE   = (180, 210, 230)   # washed-out steelblue (bookmark mode)
-C_GRID_LINE   = (100,  85,  70)        # warm dark brown
-C_TEXT_LIGHT  = (255, 250, 240)        # clue text on colored cells
-C_TEXT_DARK   = (50,   35,  20)        # clue text on empty/light cells
+C_GRID_LINE   = (100, 110, 120)        # cool gray
+C_TEXT_LIGHT  = (255, 248, 235)        # clue text on colored cells
+C_TEXT_DARK   = (35,   45,  60)        # clue text on empty/light cells
 
-C_HEADER_BG   = (195, 145,  45)        # warm amber
-C_HEADER_TXT  = (255, 250, 240)
-C_HEADER_DIM  = (235, 210, 155)        # lighter amber
+C_HEADER_BG   = (35,   90, 140)        # dark steelblue
+C_HEADER_TXT  = (255, 248, 235)
+C_HEADER_DIM  = (140, 185, 215)        # light steelblue
 
-C_BTN         = (195, 145,  45)        # amber
-C_BTN_HOVER   = (165, 120,  30)        # darker amber
-C_BTN_TXT     = (255, 250, 240)
-C_SEL_BG      = (250, 128, 114)        # salmon = active/selected
-C_SEL_TXT     = (80,   30,  25)
+C_BTN         = (160, 200, 225)        # light steelblue (unselected)
+C_BTN_HOVER   = (130, 175, 205)        # slightly darker
+C_BTN_TXT     = (35,   60,  90)        # dark blue text on light button
+C_SEL_BG      = (35,   90, 140)        # dark steelblue (selected)
+C_SEL_TXT     = (255, 248, 235)
 
 C_STATUS_OK   = (70,  130, 180)        # steelblue
 C_STATUS_ERR  = (190,  60,  50)
-C_STATUS_DIM  = (140, 120, 100)        # warm gray
+C_STATUS_DIM  = (120, 140, 160)        # cool blue-gray
 
 C_WIN_OVERLAY = (250, 128, 114, 70)    # RGBA — needs SRCALPHA surface
 
