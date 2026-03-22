@@ -42,18 +42,22 @@ MYSTERY_RATIO: dict[str, float] = {
 }
 
 # Cell color IDs
-EMPTY = 0
-GREEN = 1
-BLUE  = 2
+EMPTY            = 0
+GREEN            = 1
+BLUE             = 2
+TENTATIVE_GREEN  = 3   # bookmark mode — washed-out green
+TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 
 # ---------------------------------------------------------------------------
 # Palette
 # ---------------------------------------------------------------------------
 
-C_BG          = (235, 238, 248)
-C_EMPTY       = (255, 255, 255)
-C_GREEN       = (60,  179, 113)   # medium sea green
-C_BLUE        = (65,  105, 225)   # royal blue
+C_BG               = (235, 238, 248)
+C_EMPTY            = (255, 255, 255)
+C_GREEN            = (60,  179, 113)   # medium sea green
+C_BLUE             = (65,  105, 225)   # royal blue
+C_TENTATIVE_GREEN  = (160, 220, 180)   # washed-out green (bookmark mode)
+C_TENTATIVE_BLUE   = (180, 200, 245)   # washed-out blue  (bookmark mode)
 C_GRID_LINE   = (90,  90,  90)
 C_TEXT_LIGHT  = (255, 255, 255)   # clue text on colored cells
 C_TEXT_DARK   = (40,  40,  40)    # clue text on empty cells
@@ -75,8 +79,29 @@ C_STATUS_DIM  = (100, 100, 100)
 C_WIN_OVERLAY = (65,  105, 225, 70)   # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
-CELL_COLORS = {EMPTY: C_EMPTY, GREEN: C_GREEN, BLUE: C_BLUE}
-TEXT_COLORS = {EMPTY: C_TEXT_DARK, GREEN: C_TEXT_LIGHT, BLUE: C_TEXT_LIGHT}
+CELL_COLORS = {
+    EMPTY:           C_EMPTY,
+    GREEN:           C_GREEN,
+    BLUE:            C_BLUE,
+    TENTATIVE_GREEN: C_TENTATIVE_GREEN,
+    TENTATIVE_BLUE:  C_TENTATIVE_BLUE,
+}
+TEXT_COLORS = {
+    EMPTY:           C_TEXT_DARK,
+    GREEN:           C_TEXT_LIGHT,
+    BLUE:            C_TEXT_LIGHT,
+    TENTATIVE_GREEN: C_TEXT_DARK,
+    TENTATIVE_BLUE:  C_TEXT_DARK,
+}
+
+# Cycle table for bookmark mode (tentative paints)
+_BOOKMARK_CYCLE = {
+    EMPTY:           TENTATIVE_GREEN,
+    TENTATIVE_GREEN: TENTATIVE_BLUE,
+    TENTATIVE_BLUE:  EMPTY,
+    GREEN:           TENTATIVE_GREEN,   # override existing real color
+    BLUE:            TENTATIVE_GREEN,
+}
 
 # Layout constants
 HEADER_H  = 52
@@ -345,12 +370,20 @@ class Grid:
     # Player interaction
     # ------------------------------------------------------------------
 
-    def paint_cell(self, row: int, col: int) -> None:
-        """Cycle unlocked cell: EMPTY → GREEN → BLUE → EMPTY."""
+    def paint_cell(self, row: int, col: int, bookmark_mode: bool = False) -> None:
+        """Cycle unlocked cell color.
+
+        Normal mode:   EMPTY → GREEN → BLUE → EMPTY
+        Bookmark mode: EMPTY → TENTATIVE_GREEN → TENTATIVE_BLUE → EMPTY
+                       (existing real colors are also cycled through tentative)
+        """
         cell = self.cells[row][col]
         if cell.locked:
             return
-        cell.color = (cell.color + 1) % 3
+        if bookmark_mode:
+            cell.color = _BOOKMARK_CYCLE[cell.color]
+        else:
+            cell.color = (cell.color + 1) % 3
 
     # ------------------------------------------------------------------
     # Graph helpers
@@ -389,14 +422,17 @@ class Grid:
     # ------------------------------------------------------------------
 
     def validate(self) -> list[str]:
-        """Return violation strings (empty list = no violations)."""
+        """Return violation strings (empty list = no violations).
+
+        Tentative cells (bookmark mode) are treated as EMPTY and ignored.
+        """
         violations: list[str] = []
         visited: set[tuple[int, int]] = set()
 
         for r in range(self.size):
             for c in range(self.size):
                 cell = self.cells[r][c]
-                if cell.color == EMPTY or (r, c) in visited:
+                if cell.color in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE) or (r, c) in visited:
                     continue
 
                 region = self.flood_fill(r, c, cell.color)
@@ -426,7 +462,7 @@ class Grid:
 
     def is_solved(self) -> bool:
         all_painted = all(
-            self.cells[r][c].color != EMPTY
+            self.cells[r][c].color not in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE)
             for r in range(self.size)
             for c in range(self.size)
         )
@@ -455,11 +491,15 @@ class FieldGame:
         # Undo stack
         self.undo_stack: list = []
 
+        # Bookmark state (None = inactive)
+        self.bookmark_state: Optional[list] = None
+
         # Hover tracking
         self._hover_size: Optional[str] = None
         self._hover_diff: Optional[str] = None
         self._hover_play: bool = False
         self._hover_undo: bool = False
+        self._hover_bookmark: bool = False
 
     # ------------------------------------------------------------------
     # Font helpers
@@ -513,6 +553,8 @@ class FieldGame:
                     self._resize(620, 520)
                 elif event.key == pygame.K_u:
                     self.undo()
+                elif event.key == pygame.K_b:
+                    self.toggle_bookmark()
 
         elif self.state == "won":
             if event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
@@ -521,8 +563,10 @@ class FieldGame:
 
     def _update_hover(self, pos: tuple[int, int]) -> None:
         if self.state == "playing":
-            undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
-            self._hover_undo = undo_rect.collidepoint(pos)
+            undo_rect     = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
+            bookmark_rect = pygame.Rect(PADDING + 98, HEADER_H + 5, 110, 30)
+            self._hover_undo     = undo_rect.collidepoint(pos)
+            self._hover_bookmark = bookmark_rect.collidepoint(pos)
             return
         if self.state != "menu":
             return
@@ -591,6 +635,7 @@ class FieldGame:
         self.grid = Grid(size=n, difficulty=self.sel_diff)
         self.grid.load_puzzle()
         self.undo_stack = []
+        self.bookmark_state = None
         self.cell_px = max(48, min(88, 500 // n))
         grid_px = n * self.cell_px
         w = grid_px + PADDING * 2
@@ -619,15 +664,36 @@ class FieldGame:
                     cell.color = snap[r][c]
 
     def undo(self) -> None:
-        """Pop the last snapshot and restore it."""
+        """Pop the last snapshot and restore it.
+
+        If bookmark is active and this restores back to the bookmark point,
+        the bookmark is automatically deactivated.
+        """
         if self.undo_stack:
-            self._restore(self.undo_stack.pop())
+            snap = self.undo_stack.pop()
+            self._restore(snap)
+            if self.bookmark_state is not None and snap == self.bookmark_state:
+                self.bookmark_state = None
+
+    def toggle_bookmark(self) -> None:
+        """Activate bookmark (save restore point) or restore to it."""
+        if self.bookmark_state is None:
+            # Activate: save current state as restore point
+            self.bookmark_state = self._snapshot()
+        else:
+            # Deactivate: restore to saved state, clear tentative cells
+            self._restore(self.bookmark_state)
+            self.bookmark_state = None
 
     def _game_click(self, pos: tuple[int, int]) -> None:
-        # Toolbar: undo button
-        undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
+        # Toolbar buttons
+        undo_rect     = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
+        bookmark_rect = pygame.Rect(PADDING + 98, HEADER_H + 5, 110, 30)
         if undo_rect.collidepoint(pos):
             self.undo()
+            return
+        if bookmark_rect.collidepoint(pos):
+            self.toggle_bookmark()
             return
 
         mx, my = pos
@@ -642,7 +708,7 @@ class FieldGame:
                 self.undo_stack.append(snap)
                 if len(self.undo_stack) > 100:
                     self.undo_stack.pop(0)
-            self.grid.paint_cell(row, col)
+            self.grid.paint_cell(row, col, bookmark_mode=self.bookmark_state is not None)
             if self.grid.is_solved():
                 self.state = "won"
 
@@ -769,9 +835,9 @@ class FieldGame:
             self.screen, (180, 195, 220),
             (0, HEADER_H + TOOLBAR_H - 1), (w, HEADER_H + TOOLBAR_H - 1), 1,
         )
+        # Undo button
         undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
-        undo_active = bool(self.undo_stack)
-        if undo_active:
+        if self.undo_stack:
             undo_bg = C_BTN_HOVER if self._hover_undo else C_BTN
             undo_tc = C_BTN_TXT
         else:
@@ -780,6 +846,23 @@ class FieldGame:
         pygame.draw.rect(self.screen, undo_bg, undo_rect, border_radius=6)
         ut = self._font(14).render("⟲  Undo", True, undo_tc)
         self.screen.blit(ut, ut.get_rect(center=undo_rect.center))
+
+        # Bookmark button
+        bookmark_rect   = pygame.Rect(PADDING + 98, HEADER_H + 5, 110, 30)
+        bookmark_active = self.bookmark_state is not None
+        if bookmark_active:
+            bm_bg = C_SEL_BG                                     # yellow = active
+            bm_tc = C_SEL_TXT
+        elif self._hover_bookmark:
+            bm_bg = C_BTN_HOVER
+            bm_tc = C_BTN_TXT
+        else:
+            bm_bg = C_BTN
+            bm_tc = C_BTN_TXT
+        pygame.draw.rect(self.screen, bm_bg, bookmark_rect, border_radius=6)
+        bm_label = "◆  Restore" if bookmark_active else "◆  Bookmark"
+        bt = self._font(14).render(bm_label, True, bm_tc)
+        self.screen.blit(bt, bt.get_rect(center=bookmark_rect.center))
 
         # ---- Grid ----
         for r in range(g.size):
@@ -814,7 +897,7 @@ class FieldGame:
             if not errors:
                 blank = sum(
                     1 for r in range(g.size) for c in range(g.size)
-                    if g.cells[r][c].color == EMPTY
+                    if g.cells[r][c].color in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE)
                 )
                 if blank:
                     msg   = f"{blank} cell{'s' if blank != 1 else ''} remaining — no violations"
