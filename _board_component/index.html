@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: transparent; font-family: Arial, sans-serif; }
+.board  { display: inline-block; background: #f5f5f0; padding: 2px; }
+.row    { display: flex; }
+.cell   {
+  position: relative; cursor: pointer; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  user-select: none;
+}
+.cell:hover { filter: brightness(0.93); }
+.val    { font-size: 24px; font-weight: bold; position: relative; z-index: 1; }
+.rlbl   {
+  position: absolute; top: 2px; left: 3px;
+  font-size: 10px; font-weight: bold; color: #b43c14;
+  line-height: 1; pointer-events: none; z-index: 2;
+}
+.ring   {
+  position: absolute; border-radius: 50%;
+  border: 2.5px solid #1460bb; pointer-events: none; z-index: 1;
+}
+.strike {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%; pointer-events: none;
+}
+.mcell  {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: bold; color: #3c3c3c;
+  flex-shrink: 0; position: relative;
+}
+.msum   { position: absolute; font-size: 11px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const CP = 68, M = 64;
+const BG = { neutral: '#ffffff', eliminated: '#d8d8d4', circled: '#cce5ff' };
+const TC = { neutral: '#1e1e1e', eliminated: '#a0a0a0', circled: '#1460bb' };
+
+function sumColor(s, t) {
+  if (!s) return null;
+  return s === t ? '#1a961a' : s > t ? '#c81e1e' : '#5050c8';
+}
+
+function border(thick) {
+  return thick ? '3px solid #1e1e1e' : '1px solid #c8c8c4';
+}
+
+function buildHTML(args) {
+  const { size, cells, cell_states, row_targets, col_targets,
+          row_sums, col_sums, region_borders } = args;
+  const rows = [];
+
+  // ── Column header row ────────────────────────────────────────────────────
+  const hcells = [`<div style="width:${M}px;height:${M}px;flex-shrink:0"></div>`];
+  for (let c = 0; c < size; c++) {
+    const sc = sumColor(col_sums[c], col_targets[c]);
+    const sub = sc
+      ? `<span class="msum" style="color:${sc};bottom:4px;right:4px">${col_sums[c]}</span>`
+      : '';
+    hcells.push(
+      `<div class="mcell" style="width:${CP}px;height:${M}px">`
+      + `${col_targets[c]}${sub}</div>`
+    );
+  }
+  rows.push(`<div class="row">${hcells.join('')}</div>`);
+
+  // ── Grid rows ─────────────────────────────────────────────────────────────
+  for (let r = 0; r < size; r++) {
+    const rcells = [];
+
+    // Row margin label
+    const sr = sumColor(row_sums[r], row_targets[r]);
+    const rsub = sr
+      ? `<span class="msum" style="color:${sr};bottom:4px;right:8px">${row_sums[r]}</span>`
+      : '';
+    rcells.push(
+      `<div class="mcell" style="width:${M}px;height:${CP}px;`
+      + `justify-content:flex-end;padding-right:8px">`
+      + `${row_targets[r]}${rsub}</div>`
+    );
+
+    for (let c = 0; c < size; c++) {
+      const key   = r + '_' + c;
+      const cell  = cells[r * size + c];
+      const state = cell_states[key] || 'neutral';
+      const bd    = region_borders[key] || {};
+      const bg    = BG[state] || '#fff';
+      const tc    = TC[state] || '#000';
+
+      let extras = '';
+      if (cell.region_label != null)
+        extras += `<div class="rlbl">${cell.region_label}</div>`;
+      if (state === 'circled')
+        extras += `<div class="ring" style="inset:5px"></div>`;
+      if (state === 'eliminated')
+        extras += `<svg class="strike" xmlns="http://www.w3.org/2000/svg">`
+          + `<line x1="8" y1="8" x2="${CP-8}" y2="${CP-8}" `
+          + `stroke="#a0a0a0" stroke-width="2"/></svg>`;
+
+      rcells.push(
+        `<div class="cell" data-cell="${key}" style="`
+        + `width:${CP}px;height:${CP}px;background:${bg};`
+        + `border-top:${border(bd.top)};border-right:${border(bd.right)};`
+        + `border-bottom:${border(bd.bottom)};border-left:${border(bd.left)}">`
+        + extras
+        + `<span class="val" style="color:${tc}">${cell.value}</span></div>`
+      );
+    }
+    rows.push(`<div class="row">${rcells.join('')}</div>`);
+  }
+
+  return `<div class="board">${rows.join('')}</div>`;
+}
+
+// ── Streamlit component protocol ──────────────────────────────────────────
+function post(type, data) {
+  window.parent.postMessage(
+    Object.assign({ isStreamlitMessage: true, type }, data), '*'
+  );
+}
+
+let seq = 0;
+
+window.addEventListener('message', ev => {
+  if (ev.data.type !== 'streamlit:render') return;
+
+  const args = ev.data.args;
+  // Reset seq to match what Python passed in (enables same-cell double-click)
+  seq = args.click_seq || 0;
+
+  const root = document.getElementById('root');
+  root.innerHTML = buildHTML(args);
+
+  root.querySelectorAll('[data-cell]').forEach(el => {
+    el.addEventListener('click', () => {
+      seq += 1;
+      post('streamlit:setComponentValue', { value: { cell: el.dataset.cell, seq } });
+    });
+  });
+
+  post('streamlit:setFrameHeight', { height: root.scrollHeight + 10 });
+});
+
+post('streamlit:componentReady', { apiVersion: 1 });
+</script>
+</body>
+</html>
