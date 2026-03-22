@@ -687,6 +687,15 @@ class FieldGame:
                 if len(self.undo_stack) > 100:
                     self.undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=self.bookmark_state is not None)
+            # Collapse round-trips: if the board is back to a previously-seen
+            # state, remove all snapshots from that point up to the top.
+            current = self._snapshot()
+            for i in range(len(self.undo_stack) - 2, -1, -1):
+                if self.undo_stack[i] == current:
+                    del self.undo_stack[i:]
+                    break
+            if self.bookmark_state is not None and self.bookmark_state == current:
+                self.bookmark_state = None
             if self.grid.is_solved():
                 self.state = "won"
 
