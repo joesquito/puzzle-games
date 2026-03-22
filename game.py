@@ -79,7 +79,8 @@ CELL_COLORS = {EMPTY: C_EMPTY, GREEN: C_GREEN, BLUE: C_BLUE}
 TEXT_COLORS = {EMPTY: C_TEXT_DARK, GREEN: C_TEXT_LIGHT, BLUE: C_TEXT_LIGHT}
 
 # Layout constants
-HEADER_H = 52
+HEADER_H  = 52
+TOOLBAR_H = 40
 STATUS_H  = 36
 PADDING   = 18
 
@@ -451,10 +452,14 @@ class FieldGame:
         self.sel_size: str = "small"
         self.sel_diff: str = "easy"
 
+        # Undo stack
+        self.undo_stack: list = []
+
         # Hover tracking
         self._hover_size: Optional[str] = None
         self._hover_diff: Optional[str] = None
         self._hover_play: bool = False
+        self._hover_undo: bool = False
 
     # ------------------------------------------------------------------
     # Font helpers
@@ -502,9 +507,12 @@ class FieldGame:
         elif self.state == "playing":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self._game_click(event.pos)
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                self.state = "menu"
-                self._resize(620, 520)
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self.state = "menu"
+                    self._resize(620, 520)
+                elif event.key == pygame.K_u:
+                    self.undo()
 
         elif self.state == "won":
             if event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
@@ -512,6 +520,10 @@ class FieldGame:
                 self._resize(620, 520)
 
     def _update_hover(self, pos: tuple[int, int]) -> None:
+        if self.state == "playing":
+            undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
+            self._hover_undo = undo_rect.collidepoint(pos)
+            return
         if self.state != "menu":
             return
         w, h = self.screen.get_size()
@@ -578,10 +590,11 @@ class FieldGame:
             return   # No puzzle available yet for this size
         self.grid = Grid(size=n, difficulty=self.sel_diff)
         self.grid.load_puzzle()
+        self.undo_stack = []
         self.cell_px = max(48, min(88, 500 // n))
         grid_px = n * self.cell_px
         w = grid_px + PADDING * 2
-        h = grid_px + HEADER_H + STATUS_H + PADDING * 2
+        h = grid_px + HEADER_H + TOOLBAR_H + STATUS_H + PADDING * 2
         self._resize(w, h)
         self.state = "playing"
 
@@ -592,13 +605,43 @@ class FieldGame:
     # Game click
     # ------------------------------------------------------------------
 
+    def _snapshot(self) -> list[list[int]]:
+        """Return a 2D list of current cell colors."""
+        assert self.grid is not None
+        return [[cell.color for cell in row] for row in self.grid.cells]
+
+    def _restore(self, snap: list[list[int]]) -> None:
+        """Restore unlocked cell colors from snapshot."""
+        assert self.grid is not None
+        for r, row in enumerate(self.grid.cells):
+            for c, cell in enumerate(row):
+                if not cell.locked:
+                    cell.color = snap[r][c]
+
+    def undo(self) -> None:
+        """Pop the last snapshot and restore it."""
+        if self.undo_stack:
+            self._restore(self.undo_stack.pop())
+
     def _game_click(self, pos: tuple[int, int]) -> None:
+        # Toolbar: undo button
+        undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
+        if undo_rect.collidepoint(pos):
+            self.undo()
+            return
+
         mx, my = pos
         ox = PADDING
-        oy = HEADER_H + PADDING
+        oy = HEADER_H + TOOLBAR_H + PADDING
         col = (mx - ox) // self.cell_px
         row = (my - oy) // self.cell_px
         if self.grid and 0 <= row < self.grid.size and 0 <= col < self.grid.size:
+            cell = self.grid.cells[row][col]
+            if not cell.locked:
+                snap = self._snapshot()
+                self.undo_stack.append(snap)
+                if len(self.undo_stack) > 100:
+                    self.undo_stack.pop(0)
             self.grid.paint_cell(row, col)
             if self.grid.is_solved():
                 self.state = "won"
@@ -702,7 +745,7 @@ class FieldGame:
         g = self.grid
         assert g is not None
         ox = PADDING
-        oy = HEADER_H + PADDING
+        oy = HEADER_H + TOOLBAR_H + PADDING
         px = self.cell_px
         w, total_h = self.screen.get_size()
 
@@ -719,6 +762,24 @@ class FieldGame:
         self.screen.blit(ht, ht.get_rect(midleft=(14, HEADER_H // 2)))
         esc = self._font(13).render("ESC = menu", True, C_HEADER_DIM)
         self.screen.blit(esc, esc.get_rect(midright=(w - 14, HEADER_H // 2)))
+
+        # ---- Toolbar ----
+        pygame.draw.rect(self.screen, (220, 225, 240), (0, HEADER_H, w, TOOLBAR_H))
+        pygame.draw.line(
+            self.screen, (180, 195, 220),
+            (0, HEADER_H + TOOLBAR_H - 1), (w, HEADER_H + TOOLBAR_H - 1), 1,
+        )
+        undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
+        undo_active = bool(self.undo_stack)
+        if undo_active:
+            undo_bg = C_BTN_HOVER if self._hover_undo else C_BTN
+            undo_tc = C_BTN_TXT
+        else:
+            undo_bg = (180, 185, 200)
+            undo_tc = (210, 213, 225)
+        pygame.draw.rect(self.screen, undo_bg, undo_rect, border_radius=6)
+        ut = self._font(14).render("⟲  Undo", True, undo_tc)
+        self.screen.blit(ut, ut.get_rect(center=undo_rect.center))
 
         # ---- Grid ----
         for r in range(g.size):
