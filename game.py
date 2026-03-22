@@ -46,10 +46,10 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 
 C_BG               = (235, 238, 248)
 C_EMPTY            = (255, 255, 255)
-C_GREEN            = (60,  179, 113)   # medium sea green
-C_BLUE             = (65,  105, 225)   # royal blue
-C_TENTATIVE_GREEN  = (160, 220, 180)   # washed-out green (bookmark mode)
-C_TENTATIVE_BLUE   = (180, 200, 245)   # washed-out blue  (bookmark mode)
+C_GREEN            = (250, 128, 114)   # salmon
+C_BLUE             = (70,  130, 180)   # steelblue
+C_TENTATIVE_GREEN  = (255, 200, 193)   # washed-out salmon (bookmark mode)
+C_TENTATIVE_BLUE   = (180, 210, 230)   # washed-out steelblue (bookmark mode)
 C_GRID_LINE   = (90,  90,  90)
 C_TEXT_LIGHT  = (255, 255, 255)   # clue text on colored cells
 C_TEXT_DARK   = (40,  40,  40)    # clue text on empty cells
@@ -68,7 +68,7 @@ C_STATUS_OK   = (20,  70,  180)
 C_STATUS_ERR  = (190, 50,  50)
 C_STATUS_DIM  = (100, 100, 100)
 
-C_WIN_OVERLAY = (65,  105, 225, 70)   # RGBA — needs SRCALPHA surface
+C_WIN_OVERLAY = (70,  130, 180, 70)   # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
 CELL_COLORS = {
@@ -80,8 +80,8 @@ CELL_COLORS = {
 }
 TEXT_COLORS = {
     EMPTY:           C_TEXT_DARK,
-    GREEN:           C_TEXT_LIGHT,
-    BLUE:            C_TEXT_LIGHT,
+    GREEN:           C_TEXT_DARK,
+    BLUE:            C_TEXT_DARK,
     TENTATIVE_GREEN: C_TEXT_DARK,
     TENTATIVE_BLUE:  C_TEXT_DARK,
 }
@@ -694,8 +694,6 @@ class FieldGame:
                 if self.undo_stack[i] == current:
                     del self.undo_stack[i:]
                     break
-            if self.bookmark_state is not None and self.bookmark_state == current:
-                self.bookmark_state = None
             if self.grid.is_solved():
                 self.state = "won"
 
