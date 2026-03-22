@@ -4,6 +4,7 @@ Pygame desktop interface for the grid puzzle game.
 Controls:
   Left-click      – cycle cell state: neutral → eliminated → circled → neutral
   [ / ]           – previous / next puzzle
+  D               – cycle difficulty filter: Any → Easy → Medium → Any
   R               – reset current puzzle
   6 / 8           – switch to 6×6 / 8×8 board (resets to puzzle 1)
   Escape          – quit
@@ -182,7 +183,7 @@ def draw_board(screen: pygame.Surface, game: GameState,
 
     # --- Hint bar at bottom ---
     hint = small_font.render(
-        "Click: strike | 2×click: circle | [/]: prev/next | R=reset | 6/8=size | Esc=quit",
+        "Click: strike | 2×click: circle | [/]: prev/next | D: difficulty | R=reset | 6/8=size | Esc=quit",
         True, (130, 130, 130))
     total_h = MARGIN + size * CELL_SIZE
     screen.blit(hint, hint.get_rect(midbottom=(MARGIN + size * CELL_SIZE // 2,
@@ -212,11 +213,17 @@ def _get_difficulty(size: int, idx: int) -> str:
         return "easy"
 
 
+DIFF_FILTERS = [None, "easy", "medium"]   # None = Any
+
+
 def draw_puzzle_label(screen: pygame.Surface, small_font,
-                      pos: int, total: int, difficulty: str) -> None:
-    badge = "easy" if difficulty == "easy" else "medium"
-    text  = small_font.render(
-        f"Puzzle {pos + 1}/{total}  [{badge}]", True, TARGET_COLOR)
+                      pos: int, total: int, difficulty: str,
+                      diff_filter) -> None:
+    badge       = difficulty
+    filter_name = "Any" if diff_filter is None else diff_filter.capitalize()
+    text = small_font.render(
+        f"Puzzle {pos + 1}/{total}  [{badge}]  |  D: {filter_name}",
+        True, TARGET_COLOR)
     screen.blit(text, (MARGIN, 6))
 
 
@@ -228,8 +235,14 @@ def main() -> None:
     pygame.init()
 
     current_size  = 6
-    all_indices   = list_puzzles(current_size)
+    diff_filter   = None   # None=Any, "easy", "medium"
+    all_indices   = list_puzzles(current_size, diff_filter)
     filtered_pos  = 0   # position within all_indices
+
+    def _rebuild_list():
+        nonlocal all_indices, filtered_pos
+        all_indices  = list_puzzles(current_size, diff_filter) or list_puzzles(current_size)
+        filtered_pos = 0
 
     def _load_puzzle():
         idx  = all_indices[filtered_pos]
@@ -268,17 +281,21 @@ def main() -> None:
                     won = False
                 elif event.key == pygame.K_6:
                     current_size = 6
-                    all_indices  = list_puzzles(current_size)
-                    filtered_pos = 0
+                    _rebuild_list()
                     game, current_diff = _load_puzzle()
                     screen = make_window()
                     won = False
                 elif event.key == pygame.K_8:
                     current_size = 8
-                    all_indices  = list_puzzles(current_size)
-                    filtered_pos = 0
+                    _rebuild_list()
                     game, current_diff = _load_puzzle()
                     screen = make_window()
+                    won = False
+                elif event.key == pygame.K_d:
+                    diff_filter = DIFF_FILTERS[
+                        (DIFF_FILTERS.index(diff_filter) + 1) % len(DIFF_FILTERS)]
+                    _rebuild_list()
+                    game, current_diff = _load_puzzle()
                     won = False
                 elif event.key == pygame.K_LEFTBRACKET and filtered_pos > 0:
                     filtered_pos -= 1
@@ -299,7 +316,7 @@ def main() -> None:
 
         draw_board(screen, game, font, small_font, tiny_font)
         draw_puzzle_label(screen, small_font, filtered_pos,
-                          len(all_indices), current_diff)
+                          len(all_indices), current_diff, diff_filter)
         if won:
             draw_win_overlay(screen, game, font)
 
