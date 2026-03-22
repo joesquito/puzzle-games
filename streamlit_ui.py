@@ -245,7 +245,7 @@ def main() -> None:
     # SVG board with click detection
     total_h = MARGIN_PX + size * CELL_PX + 8
     svg     = render_svg(game, states)
-    clicked = click_detector(svg, key="board")
+    clicked = click_detector(svg, key="grid_clicks")
 
     if clicked and clicked.startswith("cell_"):
         parts = clicked.split("_")          # ["cell", r, c]
