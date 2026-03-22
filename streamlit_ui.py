@@ -191,19 +191,24 @@ def render_svg(game: GameState, states: dict) -> str:
             ln.append(f'<text x="{cx+16}" y="{MARGIN_PX-10}" '
                       f'font-size="11" fill="{col}">{running}</text>')
 
-    # --- Transparent click targets (must be last so they sit on top) ---
+    ln.append("</svg>")
+    svg = "\n".join(ln)
+
+    # Wrap SVG in a relative-positioned div, then layer HTML <a> tags on top.
+    # st_click_detector reads the `id` attribute of clicked <a> elements.
+    # Using href="#" prevents iframe navigation errors.
+    parts = [f'<div style="position:relative;display:inline-block">{svg}']
     for r in range(size):
         for c in range(size):
             x, y = _xy(r, c)
-            ln.append(
-                f'<a href="cell_{r}_{c}" style="cursor:pointer">'
-                f'<rect x="{x}" y="{y}" width="{CELL_PX}" height="{CELL_PX}" '
-                f'fill="transparent" stroke="none"/>'
-                f'</a>'
+            parts.append(
+                f'<a href="#" id="cell_{r}_{c}" '
+                f'style="position:absolute;left:{x}px;top:{y}px;'
+                f'width:{CELL_PX}px;height:{CELL_PX}px;display:block;'
+                f'cursor:pointer;"></a>'
             )
-
-    ln.append("</svg>")
-    return "\n".join(ln)
+    parts.append("</div>")
+    return "\n".join(parts)
 
 
 # ---------------------------------------------------------------------------
