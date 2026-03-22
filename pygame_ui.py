@@ -83,8 +83,18 @@ def _draw_btn(screen, font, rect, label, *, active=False, disabled=False):
 # Control panel (drawn above grid each frame; returns rects for hit-testing)
 # ---------------------------------------------------------------------------
 
+def _avail_diffs(size: int) -> set:
+    """Return the set of difficulty strings that have at least one puzzle."""
+    try:
+        from puzzle.puzzle_catalog import CATALOG  # noqa: PLC0415
+        return {e["difficulty"] for e in CATALOG.get(size, [])}
+    except Exception:
+        return {"easy"}
+
+
 def draw_controls(screen, small_font, grid_x, grid_w,
-                  current_size, diff_filter, filtered_pos, total, difficulty):
+                  current_size, diff_filter, filtered_pos, total, difficulty,
+                  avail_diffs):
     rects = {}
     GAP = 6
 
@@ -107,10 +117,12 @@ def draw_controls(screen, small_font, grid_x, grid_w,
         active=(diff_filter is None))
     rects["btn_easy"] = _draw_btn(screen, small_font,
         pygame.Rect(dx + dw + GAP, y1, dw, BTN_H), "Easy",
-        active=(diff_filter == "easy"))
+        active=(diff_filter == "easy"),
+        disabled=("easy" not in avail_diffs))
     rects["btn_medium"] = _draw_btn(screen, small_font,
         pygame.Rect(dx + 2 * (dw + GAP), y1, dw, BTN_H), "Medium",
-        active=(diff_filter == "medium"))
+        active=(diff_filter == "medium"),
+        disabled=("medium" not in avail_diffs))
 
     # ── Row 2: ← Prev | centred label | Next → | ↺ Reset ─────────────────
     y2 = CTRL_ROW2_Y
@@ -338,6 +350,7 @@ def main() -> None:
     tiny_font  = pygame.font.SysFont("Arial", TINY_FONT_SIZE)
 
     ctrl_rects: dict = {}
+    avail_diffs: set = _avail_diffs(current_size)
 
     while True:
         grid_w = game.board.size * CELL_SIZE
@@ -353,16 +366,28 @@ def main() -> None:
                 elif event.key == pygame.K_r:
                     game.reset(); won = False
                 elif event.key == pygame.K_6:
-                    current_size = 6; _rebuild_list()
+                    current_size = 6
+                    avail_diffs = _avail_diffs(current_size)
+                    if diff_filter not in avail_diffs:
+                        diff_filter = None
+                    _rebuild_list()
                     game, current_diff = _load_puzzle()
                     screen = make_window(); won = False
                 elif event.key == pygame.K_8:
-                    current_size = 8; _rebuild_list()
+                    current_size = 8
+                    avail_diffs = _avail_diffs(current_size)
+                    if diff_filter not in avail_diffs:
+                        diff_filter = None
+                    _rebuild_list()
                     game, current_diff = _load_puzzle()
                     screen = make_window(); won = False
                 elif event.key == pygame.K_d:
-                    diff_filter = DIFF_FILTERS[
-                        (DIFF_FILTERS.index(diff_filter) + 1) % len(DIFF_FILTERS)]
+                    # Cycle only through filters available for the current size
+                    valid_filters = [f for f in DIFF_FILTERS
+                                     if f is None or f in avail_diffs]
+                    cur_idx = valid_filters.index(diff_filter) \
+                        if diff_filter in valid_filters else 0
+                    diff_filter = valid_filters[(cur_idx + 1) % len(valid_filters)]
                     _rebuild_list()
                     game, current_diff = _load_puzzle(); won = False
                 elif event.key == pygame.K_LEFTBRACKET and filtered_pos > 0:
@@ -379,12 +404,20 @@ def main() -> None:
                 R = pygame.Rect(0, 0, 0, 0)   # sentinel for missing keys
 
                 if ctrl_rects.get("btn_6", R).collidepoint(p):
-                    current_size = 6; _rebuild_list()
+                    current_size = 6
+                    avail_diffs = _avail_diffs(current_size)
+                    if diff_filter not in avail_diffs:
+                        diff_filter = None
+                    _rebuild_list()
                     game, current_diff = _load_puzzle()
                     screen = make_window(); won = False
 
                 elif ctrl_rects.get("btn_8", R).collidepoint(p):
-                    current_size = 8; _rebuild_list()
+                    current_size = 8
+                    avail_diffs = _avail_diffs(current_size)
+                    if diff_filter not in avail_diffs:
+                        diff_filter = None
+                    _rebuild_list()
                     game, current_diff = _load_puzzle()
                     screen = make_window(); won = False
 
@@ -392,11 +425,13 @@ def main() -> None:
                     diff_filter = None; _rebuild_list()
                     game, current_diff = _load_puzzle(); won = False
 
-                elif ctrl_rects.get("btn_easy", R).collidepoint(p):
+                elif ctrl_rects.get("btn_easy", R).collidepoint(p) \
+                        and "easy" in avail_diffs:
                     diff_filter = "easy"; _rebuild_list()
                     game, current_diff = _load_puzzle(); won = False
 
-                elif ctrl_rects.get("btn_medium", R).collidepoint(p):
+                elif ctrl_rects.get("btn_medium", R).collidepoint(p) \
+                        and "medium" in avail_diffs:
                     diff_filter = "medium"; _rebuild_list()
                     game, current_diff = _load_puzzle(); won = False
 
@@ -423,7 +458,8 @@ def main() -> None:
         draw_board(screen, game, font, small_font, tiny_font)
         ctrl_rects = draw_controls(
             screen, small_font, MARGIN_LEFT, grid_w,
-            current_size, diff_filter, filtered_pos, len(all_indices), current_diff)
+            current_size, diff_filter, filtered_pos, len(all_indices), current_diff,
+            avail_diffs)
         if won:
             draw_win_overlay(screen, game, font)
 
