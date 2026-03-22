@@ -33,14 +33,6 @@ SIZES: dict[str, int] = {
     "large":  10,
 }
 
-DIFFICULTIES = ["easy", "medium", "hard"]
-
-MYSTERY_RATIO: dict[str, float] = {
-    "easy":   0.0,
-    "medium": 0.30,
-    "hard":   0.60,
-}
-
 # Cell color IDs
 EMPTY            = 0
 GREEN            = 1
@@ -282,41 +274,28 @@ def _generate_puzzle(n: int, seed: int, verify_unique: bool = True):
 
 
 # ---------------------------------------------------------------------------
-# Demo puzzles  (placeholder until the generator is built)
+# Puzzle bank  (10 puzzles per grid size, generated at module load)
 # ---------------------------------------------------------------------------
-#
-# Format: grid_size → { (row, col): (clue, color_id) }
-# Clue cells are pre-colored and locked; the player fills in the rest.
-#
-# Valid 5×5 solution (B=Blue, G=Green):
-#   B B G G G
-#   B G B G B
-#   G G B B B
-#   G B G G G
-#   G B G B B
-#
-# Fields:
-#   Blue  A (3): (0,0) (0,1) (1,0)
-#   Blue  B (5): (1,2) (1,4) (2,2) (2,3) (2,4)
-#   Blue  C (2): (3,1) (4,1)
-#   Blue  D (2): (4,3) (4,4)
-#   Green E (4): (0,2) (0,3) (0,4) (1,3)
-#   Green F (5): (1,1) (2,0) (2,1) (3,0) (4,0)
-#   Green G (4): (3,2) (3,3) (3,4) (4,2)
-#
-DEMO_PUZZLES: dict[int, dict[tuple[int, int], tuple[int | str, int]]] = {
-    5: {
-        (0, 0): (3, BLUE),
-        (2, 3): (5, BLUE),
-        (3, 1): (2, BLUE),
-        (4, 4): (2, BLUE),
-        (0, 3): (4, GREEN),
-        (2, 0): (5, GREEN),
-        (3, 3): (4, GREEN),
-    },
-    7:  _generate_puzzle(7,  seed=7,  verify_unique=False),
-    10: _generate_puzzle(10, seed=10, verify_unique=False),
-}
+
+def _init_puzzles() -> dict[int, list]:
+    """Generate up to 10 puzzles for each grid size."""
+    out: dict[int, list] = {5: [], 7: [], 10: []}
+    cfg = [
+        (5,  range(0,   100), True),   # 5×5 — fast enough for uniqueness check
+        (7,  range(100, 300), False),  # 7×7 — skip uniqueness to keep startup fast
+        (10, range(300, 600), False),  # 10×10 — same
+    ]
+    for n, seeds, unique in cfg:
+        for seed in seeds:
+            if len(out[n]) >= 10:
+                break
+            clues = _generate_puzzle(n, seed, verify_unique=unique)
+            if clues:
+                out[n].append(clues)
+    return out
+
+
+PUZZLES: dict[int, list] = _init_puzzles()
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -339,7 +318,6 @@ class Cell:
 @dataclass
 class Grid:
     size: int
-    difficulty: str
     cells: list[list[Cell]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -352,15 +330,9 @@ class Grid:
     # Puzzle loading
     # ------------------------------------------------------------------
 
-    def load_puzzle(self) -> None:
-        """Populate clue cells from DEMO_PUZZLES; apply mystery ratio."""
-        import random
-        clues = DEMO_PUZZLES.get(self.size, {})
+    def load_puzzle(self, clues: dict) -> None:
+        """Populate clue cells from the supplied clue dict."""
         for (r, c), (clue, color) in clues.items():
-            # On medium/hard, randomly hide some clue numbers as "?"
-            if clue != "?" and self.difficulty != "easy":
-                if random.random() < MYSTERY_RATIO[self.difficulty]:
-                    clue = "?"
             cell = self.cells[r][c]
             cell.clue   = clue
             cell.color  = color
@@ -485,8 +457,8 @@ class FieldGame:
         self.cell_px: int = 80
 
         # Menu state
-        self.sel_size: str = "small"
-        self.sel_diff: str = "easy"
+        self.sel_size:   str = "small"
+        self.sel_puzzle: int = 0          # 0-indexed
 
         # Undo stack
         self.undo_stack: list = []
@@ -495,10 +467,10 @@ class FieldGame:
         self.bookmark_state: Optional[list] = None
 
         # Hover tracking
-        self._hover_size: Optional[str] = None
-        self._hover_diff: Optional[str] = None
-        self._hover_play: bool = False
-        self._hover_undo: bool = False
+        self._hover_size:   Optional[str] = None
+        self._hover_puzzle: Optional[int] = None
+        self._hover_play:   bool = False
+        self._hover_undo:   bool = False
         self._hover_bookmark: bool = False
 
     # ------------------------------------------------------------------
@@ -584,17 +556,19 @@ class FieldGame:
             if r.collidepoint(pos):
                 self._hover_size = s
 
-        diffs = DIFFICULTIES
-        tw2 = len(diffs) * btn_w + (len(diffs) - 1) * gap
-        sx2 = cx - tw2 // 2
-        sy2 = sy + btn_h + 56
-        self._hover_diff = None
-        for i, d in enumerate(diffs):
-            r = pygame.Rect(sx2 + i * (btn_w + gap), sy2, btn_w, btn_h)
-            if r.collidepoint(pos):
-                self._hover_diff = d
+        # Puzzle number buttons — two rows of 5
+        pw, ph, pg = 52, 40, 8
+        ptw = 5 * pw + 4 * pg
+        psx = cx - ptw // 2
+        psy = sy + btn_h + 56
+        self._hover_puzzle = None
+        for i in range(10):
+            row_i, col_i = divmod(i, 5)
+            pr = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
+            if pr.collidepoint(pos):
+                self._hover_puzzle = i
 
-        play_rect = pygame.Rect(cx - 90, sy2 + btn_h + 44, 180, 52)
+        play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
         self._hover_play = play_rect.collidepoint(pos)
 
     # ------------------------------------------------------------------
@@ -615,25 +589,29 @@ class FieldGame:
             if r.collidepoint(pos):
                 self.sel_size = s
 
-        diffs = DIFFICULTIES
-        tw2 = len(diffs) * btn_w + (len(diffs) - 1) * gap
-        sx2 = cx - tw2 // 2
-        sy2 = sy + btn_h + 56
-        for i, d in enumerate(diffs):
-            r = pygame.Rect(sx2 + i * (btn_w + gap), sy2, btn_w, btn_h)
-            if r.collidepoint(pos):
-                self.sel_diff = d
+        # Puzzle number buttons
+        n = SIZES[self.sel_size]
+        pw, ph, pg = 52, 40, 8
+        ptw = 5 * pw + 4 * pg
+        psx = cx - ptw // 2
+        psy = sy + btn_h + 56
+        for i in range(10):
+            row_i, col_i = divmod(i, 5)
+            pr = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
+            if pr.collidepoint(pos) and i < len(PUZZLES.get(n, [])):
+                self.sel_puzzle = i
 
-        play_rect = pygame.Rect(cx - 90, sy2 + btn_h + 44, 180, 52)
+        play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
         if play_rect.collidepoint(pos):
             self._start_game()
 
     def _start_game(self) -> None:
         n = SIZES[self.sel_size]
-        if not DEMO_PUZZLES.get(n):
-            return   # No puzzle available yet for this size
-        self.grid = Grid(size=n, difficulty=self.sel_diff)
-        self.grid.load_puzzle()
+        puzzles = PUZZLES.get(n, [])
+        if not puzzles or self.sel_puzzle >= len(puzzles):
+            return
+        self.grid = Grid(size=n)
+        self.grid.load_puzzle(puzzles[self.sel_puzzle])
         self.undo_stack = []
         self.bookmark_state = None
         self.cell_px = max(48, min(88, 500 // n))
@@ -754,7 +732,7 @@ class FieldGame:
 
         for i, s in enumerate(sizes):
             rect = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
-            has_puzzle = bool(DEMO_PUZZLES.get(SIZES[s]))
+            has_puzzle = bool(PUZZLES.get(SIZES[s]))
             is_sel   = s == self.sel_size
             is_hover = s == self._hover_size and not is_sel
             if is_sel:
@@ -773,31 +751,37 @@ class FieldGame:
                 soon = self._font(10).render("soon", True, (230, 230, 240))
                 self.screen.blit(soon, soon.get_rect(midbottom=(rect.centerx, rect.bottom - 4)))
 
-        # --- Difficulty buttons ---
-        diffs = DIFFICULTIES
-        tw2 = len(diffs) * btn_w + (len(diffs) - 1) * gap
-        sx2 = cx - tw2 // 2
-        sy2 = sy + btn_h + 56
+        # --- Puzzle number buttons (two rows of 5) ---
+        n_cur = SIZES[self.sel_size]
+        available = len(PUZZLES.get(n_cur, []))
+        pw, ph, pg = 52, 40, 8
+        ptw = 5 * pw + 4 * pg
+        psx = cx - ptw // 2
+        psy = sy + btn_h + 56
 
-        lbl2 = f_label.render("Difficulty", True, (50, 70, 130))
-        self.screen.blit(lbl2, lbl2.get_rect(center=(cx, sy2 - 22)))
+        lbl2 = f_label.render("Puzzle", True, (50, 70, 130))
+        self.screen.blit(lbl2, lbl2.get_rect(center=(cx, psy - 22)))
 
-        for i, d in enumerate(diffs):
-            rect = pygame.Rect(sx2 + i * (btn_w + gap), sy2, btn_w, btn_h)
-            is_sel   = d == self.sel_diff
-            is_hover = d == self._hover_diff and not is_sel
+        for i in range(10):
+            row_i, col_i = divmod(i, 5)
+            rect = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
+            has_puzzle = i < available
+            is_sel     = i == self.sel_puzzle and has_puzzle
+            is_hover   = i == self._hover_puzzle and not is_sel and has_puzzle
             if is_sel:
                 bg, tc = C_SEL_BG, C_SEL_TXT
             elif is_hover:
                 bg, tc = C_BTN_HOVER, C_BTN_TXT
-            else:
+            elif has_puzzle:
                 bg, tc = C_BTN, C_BTN_TXT
+            else:
+                bg, tc = (160, 160, 170), (200, 200, 210)
             pygame.draw.rect(self.screen, bg, rect, border_radius=8)
-            t = f_btn.render(d.capitalize(), True, tc)
+            t = f_btn.render(str(i + 1), True, tc)
             self.screen.blit(t, t.get_rect(center=rect.center))
 
         # --- Play button ---
-        play_rect = pygame.Rect(cx - 90, sy2 + btn_h + 44, 180, 52)
+        play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
         play_bg = C_BTN_HOVER if self._hover_play else C_BTN
         pygame.draw.rect(self.screen, play_bg, play_rect, border_radius=10)
         pt = self._font(20, bold=True).render("▶   Play", True, C_BTN_TXT)
@@ -822,7 +806,7 @@ class FieldGame:
         # ---- Header ----
         pygame.draw.rect(self.screen, C_HEADER_BG, (0, 0, w, HEADER_H))
         ht = f_header.render(
-            f"Field Game  •  {self.sel_size.capitalize()} ({g.size}×{g.size})  •  {self.sel_diff.capitalize()}",
+            f"Field Game  •  {self.sel_size.capitalize()} ({g.size}×{g.size})  •  Puzzle {self.sel_puzzle + 1}",
             True, C_HEADER_TXT,
         )
         self.screen.blit(ht, ht.get_rect(midleft=(14, HEADER_H // 2)))
