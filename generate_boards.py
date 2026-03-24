@@ -3,12 +3,13 @@ Offline puzzle-catalog generator.
 
 Difficulty definitions
 ──────────────────────
-  easy   – has at least one "gimme" row: the row-margin target is small enough
-             that every non-solution cell in that row can be immediately crossed
-             off by the player (target ≤ 5 + num_solution_cells_per_row − 1,
-             so the maximum possible single circled value ≤ 5, while all
-             non-circled cells carry values ≥ 6).
-  medium – standard difficulty: values randomly distributed, no obvious gimme.
+  easy   – ALL solution cells have values 1–3, ALL non-solution cells 6–9.
+             Every row/col/region target is small; values in any region only
+             add up one way (or very few ways), giving many immediate deductions.
+  medium – ONE "gimme" row: solution values 1–3 there, non-solution 6–9;
+             remaining rows use the standard distribution (5–9 / 1–6).
+  hard   – Standard distribution throughout (solution 5–9, non-sol 1–6);
+             all margin targets cluster around 20 (6×6) or 27 (8×8).
 
 Run:  python generate_boards.py
 """
@@ -48,31 +49,48 @@ def _make_board(size, values, mask, region_specs):
     return Board(size, cells, regions, row_targets, col_targets, cell_to_region)
 
 
+def _num_sol(mask):
+    return sum(mask[0])
+
+
 # ---------------------------------------------------------------------------
 # Generators
 # ---------------------------------------------------------------------------
 
-def _num_sol(mask):
-    """Number of solution cells per row (same for every row in our layouts)."""
-    return sum(mask[0])
-
-
 def try_generate_easy(size, mask, region_specs, rng):
     """
-    Generate an 'easy' puzzle.
+    Easy: ALL solution cells 1–3, ALL non-solution cells 6–9.
 
-    One row is designated the "gimme row":
-      • Solution cells  → values 1–3  (sum = target, all very small)
-      • Non-sol cells   → values > max_possible_single_solution_value
-                           (so the player can cross them off immediately)
-
-    With k solution cells per row and target T:
-        max single circled value = T − (k − 1)
-    We cap the target at  5 + (k − 1)  so max_single ≤ 5, meaning all
-    non-solution cells assigned values ≥ 6 are obviously eliminable.
+    Every row/col/region target is very small (≤ 3×k where k = solution
+    cells per line).  Non-solution cells are obviously too large to circle.
+    Within each region the small solution values typically add up only one
+    way, giving the player many immediate forced moves.
     """
-    k = _num_sol(mask)
-    target_cap = 5 + (k - 1)   # 7 for 6×6 (k=3), 8 for 8×8 (k=4)
+    for _ in range(400):
+        values = [[0] * size for _ in range(size)]
+        for r in range(size):
+            for c in range(size):
+                if mask[r][c]:
+                    values[r][c] = rng.randint(1, 3)
+                else:
+                    values[r][c] = rng.randint(6, 9)
+
+        board = _make_board(size, values, mask, region_specs)
+        if _count_solutions(board, limit=2) == 1:
+            return values, "easy"
+    return None
+
+
+def try_generate_medium(size, mask, region_specs, rng):
+    """
+    Medium: ONE 'gimme' row with solution cells 1–3 and non-solution 6–9;
+    all other rows use the standard distribution (solution 5–9, non-sol 1–6).
+
+    The gimme row's margin target is small enough that values > 5 in that
+    row can be immediately crossed off, giving the player a head start.
+    """
+    k           = _num_sol(mask)
+    target_cap  = 5 + (k - 1)   # 7 for 6×6, 8 for 8×8
 
     for _ in range(400):
         gimme_r  = rng.randrange(size)
@@ -82,31 +100,25 @@ def try_generate_easy(size, mask, region_specs, rng):
         if len(dis_cols) < 2:
             continue
 
-        # Solution cells: small values (1–3), sum ≤ target_cap
         sol_vals = [rng.randint(1, 3) for _ in sol_cols]
         target   = sum(sol_vals)
         if target > target_cap:
             continue
 
-        max_single = target - (k - 1)          # largest a single solution cell can be
-        low_clear  = max_single + 1             # minimum value that's an obvious elimination
-
+        max_single = target - (k - 1)
+        low_clear  = max_single + 1
         if low_clear > 9:
             continue
-        dis_range = list(range(low_clear, 10))  # values clearly too big to circle
+        dis_range = list(range(low_clear, 10))
         if not dis_range:
             continue
 
-        dis_vals = [rng.choice(dis_range) for _ in dis_cols]
-
-        # Build value grid
         values = [[0] * size for _ in range(size)]
         for c, v in zip(sol_cols, sol_vals):
             values[gimme_r][c] = v
-        for c, v in zip(dis_cols, dis_vals):
+        for c, v in zip(dis_cols, [rng.choice(dis_range) for _ in dis_cols]):
             values[gimme_r][c] = v
 
-        # Fill remaining rows with standard distribution
         for r in range(size):
             if r == gimme_r:
                 continue
@@ -119,18 +131,14 @@ def try_generate_easy(size, mask, region_specs, rng):
 
         board = _make_board(size, values, mask, region_specs)
         if _count_solutions(board, limit=2) == 1:
-            return values, "easy"
-
+            return values, "medium"
     return None
 
 
-def try_generate_medium(size, mask, region_specs, rng):
+def try_generate_hard(size, mask, region_specs, rng):
     """
-    Generate a 'medium' puzzle.
-
-    All solution cells draw values from 5–9, non-solution cells from 1–6,
-    giving margin targets that cluster around 20 for 6×6 and 20 for 8×8.
-    No single row or column has an obviously small target.
+    Hard: standard distribution (solution cells 5–9, non-solution 1–6).
+    All margins cluster around 20 (6×6) or 27 (8×8); no obvious gimme row.
     """
     values = [[0] * size for _ in range(size)]
     for r in range(size):
@@ -142,7 +150,7 @@ def try_generate_medium(size, mask, region_specs, rng):
             values[r][c] = v
     board = _make_board(size, values, mask, region_specs)
     if _count_solutions(board, limit=2) == 1:
-        return values, "medium"
+        return values, "hard"
     return None
 
 
@@ -150,44 +158,56 @@ def try_generate_medium(size, mask, region_specs, rng):
 # Bulk generation for one size
 # ---------------------------------------------------------------------------
 
-def generate_for_size(size, layouts, target_easy=15, target_medium=15,
-                      seed=0, max_attempts=30000):
-    easy, medium = [], []
+TARGETS = {"easy": 15, "medium": 15, "hard": 15}
+
+
+def generate_for_size(size, layouts, seed=0, max_attempts=60000):
+    buckets     = {d: [] for d in TARGETS}
     rng         = random.Random(seed)
     layout_keys = list(layouts.keys())
+    generators  = {
+        "easy":   try_generate_easy,
+        "medium": try_generate_medium,
+        "hard":   try_generate_hard,
+    }
 
     for attempt in range(max_attempts):
-        if len(easy) >= target_easy and len(medium) >= target_medium:
+        if all(len(buckets[d]) >= TARGETS[d] for d in TARGETS):
             break
 
         key             = layout_keys[attempt % len(layout_keys)]
         mask, reg_specs = layouts[key]
 
-        # Alternate between trying easy and medium so we don't overgenerate one
-        want_easy   = len(easy)   < target_easy
-        want_medium = len(medium) < target_medium
+        # Pick which difficulty to try next (round-robin over unfilled buckets)
+        remaining = [d for d in ("easy", "medium", "hard")
+                     if len(buckets[d]) < TARGETS[d]]
+        if not remaining:
+            break
+        diff = remaining[attempt % len(remaining)]
 
-        if want_easy and (not want_medium or attempt % 2 == 0):
-            result = try_generate_easy(size, mask, reg_specs, rng)
-            if result:
-                values, diff = result
-                easy.append({"layout": key, "values": values, "difficulty": "easy"})
-                print(f"  {size}×{size}  easy   #{len(easy):2d}")
-        elif want_medium:
-            result = try_generate_medium(size, mask, reg_specs, rng)
-            if result:
-                values, diff = result
-                medium.append({"layout": key, "values": values, "difficulty": "medium"})
-                print(f"  {size}×{size}  medium #{len(medium):2d}")
+        result = generators[diff](size, mask, reg_specs, rng)
+        if result:
+            values, _ = result
+            buckets[diff].append({"layout": key, "values": values, "difficulty": diff})
+            n = len(buckets[diff])
+            print(f"  {size}×{size}  {diff:6s} #{n:2d}")
 
-    # Interleave so the puzzle list alternates easy → medium → easy → …
+    # Interleave: easy → medium → hard → easy → …
     combined = []
-    for e, m in zip(easy, medium):
-        combined.extend([e, m])
-    combined.extend(easy[len(medium):])
-    combined.extend(medium[len(easy):])
+    iters = [iter(buckets[d]) for d in ("easy", "medium", "hard")]
+    while True:
+        added = False
+        for it in iters:
+            try:
+                combined.append(next(it))
+                added = True
+            except StopIteration:
+                pass
+        if not added:
+            break
 
-    print(f"  → {size}×{size}: {len(easy)} easy + {len(medium)} medium = {len(combined)} total")
+    totals = {d: len(buckets[d]) for d in TARGETS}
+    print(f"  → {size}×{size}: {totals}")
     return combined
 
 
@@ -228,14 +248,10 @@ if __name__ == "__main__":
     catalog: dict = {}
 
     print("=== 6×6 ===")
-    catalog[6] = generate_for_size(6, LAYOUTS_6,
-                                   target_easy=15, target_medium=15,
-                                   seed=42)
+    catalog[6] = generate_for_size(6, LAYOUTS_6, seed=42)
 
     print("\n=== 8×8 ===")
-    catalog[8] = generate_for_size(8, LAYOUTS_8,
-                                   target_easy=15, target_medium=15,
-                                   seed=123)
+    catalog[8] = generate_for_size(8, LAYOUTS_8, seed=123)
 
     out = Path(__file__).parent / "puzzle" / "puzzle_catalog.py"
     write_catalog(catalog, out)

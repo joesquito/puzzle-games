@@ -58,7 +58,7 @@ BTN_ACTIVE_TEXT  = (255, 255, 255)
 BTN_DISABLED_TEXT = (180, 180, 180)
 BTN_BORDER       = (175, 175, 170)
 
-DIFF_FILTERS = [None, "easy", "medium"]   # None = Any
+DIFF_FILTERS = [None, "easy", "medium", "hard"]   # None = Any
 
 
 # ---------------------------------------------------------------------------
@@ -109,20 +109,24 @@ def draw_controls(screen, small_font, grid_x, grid_w,
         pygame.Rect(grid_x + bw + GAP, y1, bw, BTN_H), "8×8",
         active=(current_size == 8))
 
-    # Difficulty (right-aligned to grid)
-    dw = 64
-    dx = grid_x + grid_w - 3 * dw - 2 * GAP
+    # Difficulty (right-aligned to grid) — 4 buttons: Any / Easy / Medium / Hard
+    dw = 52
+    dx = grid_x + grid_w - 4 * dw - 3 * GAP
     rects["btn_any"] = _draw_btn(screen, small_font,
         pygame.Rect(dx, y1, dw, BTN_H), "Any",
         active=(diff_filter is None))
     rects["btn_easy"] = _draw_btn(screen, small_font,
-        pygame.Rect(dx + dw + GAP, y1, dw, BTN_H), "Easy",
+        pygame.Rect(dx + (dw + GAP), y1, dw, BTN_H), "Easy",
         active=(diff_filter == "easy"),
         disabled=("easy" not in avail_diffs))
     rects["btn_medium"] = _draw_btn(screen, small_font,
         pygame.Rect(dx + 2 * (dw + GAP), y1, dw, BTN_H), "Medium",
         active=(diff_filter == "medium"),
         disabled=("medium" not in avail_diffs))
+    rects["btn_hard"] = _draw_btn(screen, small_font,
+        pygame.Rect(dx + 3 * (dw + GAP), y1, dw, BTN_H), "Hard",
+        active=(diff_filter == "hard"),
+        disabled=("hard" not in avail_diffs))
 
     # ── Row 2: ← Prev | centred label | Next → | ↺ Reset ─────────────────
     y2 = CTRL_ROW2_Y
@@ -433,6 +437,11 @@ def main() -> None:
                 elif ctrl_rects.get("btn_medium", R).collidepoint(p) \
                         and "medium" in avail_diffs:
                     diff_filter = "medium"; _rebuild_list()
+                    game, current_diff = _load_puzzle(); won = False
+
+                elif ctrl_rects.get("btn_hard", R).collidepoint(p) \
+                        and "hard" in avail_diffs:
+                    diff_filter = "hard"; _rebuild_list()
                     game, current_diff = _load_puzzle(); won = False
 
                 elif ctrl_rects.get("btn_prev", R).collidepoint(p) \

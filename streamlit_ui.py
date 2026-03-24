@@ -126,7 +126,7 @@ def main() -> None:
                                label_visibility="collapsed")
     with col_diff:
         diff_choice = st.radio(
-            "Difficulty", ["Any", "Easy", "Medium"],
+            "Difficulty", ["Any", "Easy", "Medium", "Hard"],
             horizontal=True, label_visibility="collapsed",
         )
 
@@ -153,7 +153,9 @@ def main() -> None:
     # ── Puzzle navigation row ─────────────────────────────────────────────
     from puzzle.puzzle_catalog import CATALOG  # noqa: PLC0415
     current_diff = CATALOG[chosen_size][puzzle_index]["difficulty"]
-    diff_badge   = "🟢 easy" if current_diff == "easy" else "🟡 medium"
+    diff_badge   = ("🟢 easy"   if current_diff == "easy"   else
+                    "🟡 medium" if current_diff == "medium" else
+                    "🔴 hard")
 
     nav_prev, nav_label, nav_next, nav_reset = st.columns([1, 3, 1, 1])
     with nav_prev:
