@@ -649,7 +649,6 @@ class FieldGame:
         w = grid_px + PADDING * 2
         h = grid_px + HEADER_H + TOOLBAR_H + STATUS_H + PADDING * 2
         self._resize(w, h)
-        pygame.event.clear()  # discard stale events re-posted by the resize
         self.state = "playing"
 
     def _resize(self, w: int, h: int) -> None:
@@ -719,14 +718,6 @@ class FieldGame:
                 if len(self.undo_stack) > 100:
                     self.undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
-            if not in_bookmark:
-                # Collapse round-trips: if the board is back to a previously-seen
-                # state, remove all snapshots from that point up to the top.
-                current = self._snapshot()
-                for i in range(len(self.undo_stack) - 2, -1, -1):
-                    if self.undo_stack[i] == current:
-                        del self.undo_stack[i:]
-                        break
             if self.grid.is_solved():
                 self.state = "won"
 
