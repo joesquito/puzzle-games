@@ -492,6 +492,7 @@ class FieldGame:
 
         # Undo stacks — one for normal mode, one for bookmark mode
         self.undo_stack: list = []
+        # Bookmark undo: list of (row, col, prev_color) — lightweight cell log
         self.bookmark_undo_stack: list = []
 
         # Bookmark state (None = inactive)
@@ -655,8 +656,6 @@ class FieldGame:
 
     def _resize(self, w: int, h: int) -> None:
         self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
-        pygame.event.pump()                         # flush OS events into pygame queue
-        pygame.event.clear(pygame.MOUSEBUTTONDOWN)  # discard stale click re-posted by resize
 
     # ------------------------------------------------------------------
     # Game click
@@ -676,15 +675,17 @@ class FieldGame:
                     cell.color = snap[r][c]
 
     def undo(self) -> None:
-        """Pop the last snapshot from the active stack and restore it.
+        """Undo the last paint in the active mode.
 
         Bookmark mode and normal mode have separate undo histories and
-        never interfere with each other.
+        never interfere with each other.  Bookmark undo uses a lightweight
+        per-cell log (row, col, prev_color) instead of full board snapshots,
+        so the normal-mode snapshot path is untouched.
         """
         if self.bookmark_state is not None:
             if self.bookmark_undo_stack:
-                snap = self.bookmark_undo_stack.pop()
-                self._restore(snap)
+                row, col, prev_color = self.bookmark_undo_stack.pop()
+                self.grid.cells[row][col].color = prev_color
         else:
             if self.undo_stack:
                 snap = self.undo_stack.pop()
@@ -721,16 +722,15 @@ class FieldGame:
         if self.grid and 0 <= row < self.grid.size and 0 <= col < self.grid.size:
             cell = self.grid.cells[row][col]
             in_bookmark = self.bookmark_state is not None
-            if not cell.locked:
+            if not cell.locked and not in_bookmark:
                 snap = self._snapshot()
-                if in_bookmark:
-                    self.bookmark_undo_stack.append(snap)
-                    if len(self.bookmark_undo_stack) > 100:
-                        self.bookmark_undo_stack.pop(0)
-                else:
-                    self.undo_stack.append(snap)
-                    if len(self.undo_stack) > 100:
-                        self.undo_stack.pop(0)
+                self.undo_stack.append(snap)
+                if len(self.undo_stack) > 100:
+                    self.undo_stack.pop(0)
+            elif not cell.locked and in_bookmark:
+                self.bookmark_undo_stack.append((row, col, cell.color))
+                if len(self.bookmark_undo_stack) > 100:
+                    self.bookmark_undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
             if self.grid.is_solved():
                 self.state = "won"
