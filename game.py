@@ -655,6 +655,8 @@ class FieldGame:
 
     def _resize(self, w: int, h: int) -> None:
         self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+        pygame.event.pump()                         # flush OS events into pygame queue
+        pygame.event.clear(pygame.MOUSEBUTTONDOWN)  # discard stale click re-posted by resize
 
     # ------------------------------------------------------------------
     # Game click
