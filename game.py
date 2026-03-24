@@ -490,8 +490,9 @@ class FieldGame:
         self.sel_size:   str = "small"
         self.sel_puzzle: int = 0          # 0-indexed
 
-        # Undo stack
+        # Undo stacks — one for normal mode, one for bookmark mode
         self.undo_stack: list = []
+        self.bookmark_undo_stack: list = []
 
         # Bookmark state (None = inactive)
         self.bookmark_state: Optional[list] = None
@@ -643,6 +644,7 @@ class FieldGame:
         self.grid = Grid(size=n)
         self.grid.load_puzzle(puzzles[self.sel_puzzle])
         self.undo_stack = []
+        self.bookmark_undo_stack = []
         self.bookmark_state = None
         self.cell_px = max(48, min(88, 500 // n))
         grid_px = n * self.cell_px
@@ -672,25 +674,30 @@ class FieldGame:
                     cell.color = snap[r][c]
 
     def undo(self) -> None:
-        """Pop the last snapshot and restore it.
+        """Pop the last snapshot from the active stack and restore it.
 
-        If bookmark is active and this restores back to the bookmark point,
-        the bookmark is automatically deactivated.
+        Bookmark mode and normal mode have separate undo histories and
+        never interfere with each other.
         """
-        if self.undo_stack:
-            snap = self.undo_stack.pop()
-            self._restore(snap)
-            if self.bookmark_state is not None and snap == self.bookmark_state:
-                self.bookmark_state = None
+        if self.bookmark_state is not None:
+            if self.bookmark_undo_stack:
+                snap = self.bookmark_undo_stack.pop()
+                self._restore(snap)
+        else:
+            if self.undo_stack:
+                snap = self.undo_stack.pop()
+                self._restore(snap)
 
     def toggle_bookmark(self) -> None:
         """Activate bookmark (save restore point) or restore to it."""
         if self.bookmark_state is None:
-            # Activate: save current state as restore point
+            # Activate: save current state as restore point, start fresh bookmark history
             self.bookmark_state = self._snapshot()
+            self.bookmark_undo_stack = []
         else:
-            # Deactivate: restore to saved state, clear tentative cells
+            # Deactivate: restore to saved state, discard bookmark history
             self._restore(self.bookmark_state)
+            self.bookmark_undo_stack = []
             self.bookmark_state = None
 
     def _game_click(self, pos: tuple[int, int]) -> None:
@@ -712,11 +719,16 @@ class FieldGame:
         if self.grid and 0 <= row < self.grid.size and 0 <= col < self.grid.size:
             cell = self.grid.cells[row][col]
             in_bookmark = self.bookmark_state is not None
-            if not cell.locked and not in_bookmark:
+            if not cell.locked:
                 snap = self._snapshot()
-                self.undo_stack.append(snap)
-                if len(self.undo_stack) > 100:
-                    self.undo_stack.pop(0)
+                if in_bookmark:
+                    self.bookmark_undo_stack.append(snap)
+                    if len(self.bookmark_undo_stack) > 100:
+                        self.bookmark_undo_stack.pop(0)
+                else:
+                    self.undo_stack.append(snap)
+                    if len(self.undo_stack) > 100:
+                        self.undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
             if self.grid.is_solved():
                 self.state = "won"
@@ -852,7 +864,8 @@ class FieldGame:
         )
         # Undo button
         undo_rect = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
-        if self.undo_stack:
+        active_undo_stack = self.bookmark_undo_stack if self.bookmark_state is not None else self.undo_stack
+        if active_undo_stack:
             undo_bg = C_BTN_HOVER if self._hover_undo else C_BTN
             undo_tc = C_BTN_TXT
         else:
