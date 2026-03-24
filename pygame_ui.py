@@ -20,12 +20,13 @@ from puzzle.boards import get_board, list_puzzles
 CELL_SIZE    = 70
 MARGIN_LEFT  = 90    # left margin: row labels
 COL_LABEL_H  = 50    # top margin between control panel and grid: col labels
+PAD_RIGHT    = 80    # right margin: breathing room + button overflow space
 BTN_H        = 28    # button height
 CTRL_ROW1_Y  = 8     # y of size + difficulty row
 CTRL_ROW2_Y  = 44    # y of prev / label / next / reset row
 CTRL_H       = 80    # total height of control panel
 MARGIN_TOP   = CTRL_H + COL_LABEL_H   # total y offset to grid top
-HINT_H       = 54    # bottom hint area (two lines)
+HINT_H       = 58    # bottom hint area (two lines + spacing)
 
 FONT_SIZE       = 26
 SMALL_FONT_SIZE = 16
@@ -92,26 +93,30 @@ def _avail_diffs(size: int) -> set:
         return {"easy"}
 
 
-def draw_controls(screen, small_font, grid_x, grid_w,
+def draw_controls(screen, small_font, grid_x, ctrl_w,
                   current_size, diff_filter, filtered_pos, total, difficulty,
                   avail_diffs):
+    """
+    grid_x  – left edge of the usable control area (= MARGIN_LEFT)
+    ctrl_w  – total usable width (grid width + most of PAD_RIGHT)
+    """
     rects = {}
-    GAP = 6
+    GAP = 8   # slightly more air between buttons
 
     # ── Row 1: size buttons (left) + difficulty buttons (right) ──────────
     y1 = CTRL_ROW1_Y
 
     # Size
-    bw = 52
+    bw = 54
     rects["btn_6"] = _draw_btn(screen, small_font,
         pygame.Rect(grid_x, y1, bw, BTN_H), "6×6", active=(current_size == 6))
     rects["btn_8"] = _draw_btn(screen, small_font,
         pygame.Rect(grid_x + bw + GAP, y1, bw, BTN_H), "8×8",
         active=(current_size == 8))
 
-    # Difficulty (right-aligned to grid) — 4 buttons: Any / Easy / Medium / Hard
-    dw = 52
-    dx = grid_x + grid_w - 4 * dw - 3 * GAP
+    # Difficulty (right-aligned to control area) — Any / Easy / Medium / Hard
+    dw = 68   # wide enough for "Medium" at 16 px
+    dx = grid_x + ctrl_w - 4 * dw - 3 * GAP
     rects["btn_any"] = _draw_btn(screen, small_font,
         pygame.Rect(dx, y1, dw, BTN_H), "Any",
         active=(diff_filter is None))
@@ -130,21 +135,21 @@ def draw_controls(screen, small_font, grid_x, grid_w,
 
     # ── Row 2: ← Prev | centred label | Next → | ↺ Reset ─────────────────
     y2 = CTRL_ROW2_Y
-    nw = 72   # nav button width
-    rw = 72   # reset button width
+    nw = 76   # nav button width
+    rw = 76   # reset button width
 
     rects["btn_prev"] = _draw_btn(screen, small_font,
         pygame.Rect(grid_x, y2, nw, BTN_H), "← Prev",
         disabled=(filtered_pos == 0))
     rects["btn_next"] = _draw_btn(screen, small_font,
-        pygame.Rect(grid_x + grid_w - rw - GAP - nw, y2, nw, BTN_H), "Next →",
+        pygame.Rect(grid_x + ctrl_w - rw - GAP - nw, y2, nw, BTN_H), "Next →",
         disabled=(filtered_pos == total - 1))
     rects["btn_reset"] = _draw_btn(screen, small_font,
-        pygame.Rect(grid_x + grid_w - rw, y2, rw, BTN_H), "↺ Reset")
+        pygame.Rect(grid_x + ctrl_w - rw, y2, rw, BTN_H), "↺ Reset")
 
     # Centre label between Prev and Next
     prev_right = grid_x + nw + GAP
-    next_left  = grid_x + grid_w - rw - GAP - nw
+    next_left  = grid_x + ctrl_w - rw - GAP - nw
     label_cx   = (prev_right + next_left) // 2
     badge      = difficulty
     lbl = small_font.render(
@@ -278,18 +283,16 @@ def draw_board(screen, game, font, small_font, tiny_font):
             r_surf = tiny_font.render(str(running), True, color)
             screen.blit(r_surf, r_surf.get_rect(midbottom=(cx + 10, MARGIN_TOP - 6)))
 
-    # Hint bar — two lines so nothing runs off the edge
-    hint_cx    = MARGIN_LEFT + size * CELL_SIZE // 2
-    grid_bot   = MARGIN_TOP + size * CELL_SIZE
+    # Hint bar — two compact lines, left-aligned so they never clip the right edge
+    grid_bot = MARGIN_TOP + size * CELL_SIZE
     h1 = tiny_font.render(
-        "Click: strikethrough  |  2 clicks: circle  |  3 clicks: neutral"
-        "  |  Small red corner = region target",
+        "Click: cross off  |  2×: circle  |  3×: clear  |  Red corner = region target",
         True, (150, 150, 145))
     h2 = tiny_font.render(
-        "[/]: prev/next  |  D: cycle difficulty  |  R: reset  |  6/8: switch size  |  Esc: quit",
+        "[/]: prev/next  |  D: difficulty  |  R: reset  |  6/8: size  |  Esc: quit",
         True, (150, 150, 145))
-    screen.blit(h1, h1.get_rect(midbottom=(hint_cx, grid_bot + 24)))
-    screen.blit(h2, h2.get_rect(midbottom=(hint_cx, grid_bot + 42)))
+    screen.blit(h1, (MARGIN_LEFT, grid_bot + 10))
+    screen.blit(h2, (MARGIN_LEFT, grid_bot + 30))
 
 
 def draw_win_overlay(screen, game, font):
@@ -341,7 +344,7 @@ def main() -> None:
     won = False
 
     def make_window():
-        w = MARGIN_LEFT + game.board.size * CELL_SIZE + 20
+        w = MARGIN_LEFT + game.board.size * CELL_SIZE + PAD_RIGHT
         h = MARGIN_TOP  + game.board.size * CELL_SIZE + HINT_H
         return pygame.display.set_mode((w, h))
 
@@ -466,7 +469,7 @@ def main() -> None:
 
         draw_board(screen, game, font, small_font, tiny_font)
         ctrl_rects = draw_controls(
-            screen, small_font, MARGIN_LEFT, grid_w,
+            screen, small_font, MARGIN_LEFT, grid_w + PAD_RIGHT - 10,
             current_size, diff_filter, filtered_pos, len(all_indices), current_diff,
             avail_diffs)
         if won:
