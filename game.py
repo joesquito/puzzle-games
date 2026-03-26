@@ -559,6 +559,11 @@ class FieldGame:
         self._hover_play:   bool = False
         self._hover_undo:   bool = False
         self._hover_bookmark: bool = False
+        self._hover_commit:   bool = False
+        self._hover_reset:    bool = False
+
+        # Confirm dialog: None | 'commit' | 'reset'
+        self._confirm_action: Optional[str] = None
 
     # ------------------------------------------------------------------
     # Font helpers
@@ -617,8 +622,11 @@ class FieldGame:
                 self._game_click(event.pos)
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    self.state = "menu"
-                    self._resize(620, 520)
+                    if self._confirm_action is not None:
+                        self._confirm_action = None
+                    else:
+                        self.state = "menu"
+                        self._resize(620, 520)
                 elif event.key == pygame.K_u:
                     self.undo()
                 elif event.key == pygame.K_b:
@@ -633,8 +641,12 @@ class FieldGame:
         if self.state == "playing":
             undo_rect     = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
             bookmark_rect = pygame.Rect(PADDING + 98, HEADER_H + 5, 110, 30)
+            commit_rect   = pygame.Rect(PADDING + 216, HEADER_H + 5, 86, 30)
+            reset_rect    = pygame.Rect(PADDING + 310, HEADER_H + 5, 72, 30)
             self._hover_undo     = undo_rect.collidepoint(pos)
             self._hover_bookmark = bookmark_rect.collidepoint(pos)
+            self._hover_commit   = commit_rect.collidepoint(pos) and self.bookmark_state is not None
+            self._hover_reset    = reset_rect.collidepoint(pos)
             return
         if self.state != "menu":
             return
@@ -789,15 +801,112 @@ class FieldGame:
             self.bookmark_undo_stack = []
             self.bookmark_state = None
 
+    def _do_commit(self) -> None:
+        """Convert all tentative cells to real and exit bookmark mode."""
+        assert self.grid is not None
+        # Push the pre-bookmark state so normal-mode undo can revert the whole session
+        if self.bookmark_state is not None:
+            self.undo_stack.append(self.bookmark_state)
+            if len(self.undo_stack) > 100:
+                self.undo_stack.pop(0)
+        _map = {TENTATIVE_GREEN: GREEN, TENTATIVE_BLUE: BLUE}
+        for row in self.grid.cells:
+            for cell in row:
+                if not cell.locked and cell.color in _map:
+                    cell.color = _map[cell.color]
+        self.bookmark_undo_stack = []
+        self.bookmark_state = None
+        if self.grid.is_solved():
+            self.state = "won"
+
+    def _do_reset(self) -> None:
+        """Exit bookmark mode (discarding tentative changes), then clear all unlocked cells."""
+        assert self.grid is not None
+        # Exit bookmark mode first — restore pre-bookmark state, then wipe everything
+        if self.bookmark_state is not None:
+            self._restore(self.bookmark_state)
+            self.bookmark_undo_stack = []
+            self.bookmark_state = None
+        for row in self.grid.cells:
+            for cell in row:
+                if not cell.locked:
+                    cell.color = EMPTY
+        self.undo_stack = []
+
+    def _confirm_rects(self) -> tuple[pygame.Rect, pygame.Rect]:
+        """Return (yes_rect, no_rect) for the confirm dialog, centred on the window."""
+        w, h = self.screen.get_size()
+        cx, cy = w // 2, h // 2
+        yes_rect = pygame.Rect(cx - 110, cy + 20, 90, 36)
+        no_rect  = pygame.Rect(cx + 20,  cy + 20, 90, 36)
+        return yes_rect, no_rect
+
+    def _draw_confirm_dialog(self) -> None:
+        """Draw a semi-transparent modal overlay with Yes / Cancel buttons."""
+        w, h = self.screen.get_size()
+        cx, cy = w // 2, h // 2
+
+        overlay = pygame.Surface((w, h), pygame.SRCALPHA)
+        overlay.fill((30, 40, 60, 160))
+        self.screen.blit(overlay, (0, 0))
+
+        card = pygame.Rect(cx - 150, cy - 65, 300, 140)
+        pygame.draw.rect(self.screen, (245, 247, 252), card, border_radius=12)
+        pygame.draw.rect(self.screen, C_GRID_LINE, card, 1, border_radius=12)
+
+        if self._confirm_action == "commit":
+            msg = "Commit tentative cells?"
+            sub = "Converts bookmarked paints to real."
+        else:
+            msg = "Reset all cells?"
+            sub = "Clears the board and undo history."
+        f_msg = self._font(16, bold=True)
+        f_sub = self._font(12)
+        mt = f_msg.render(msg, True, C_TEXT_DARK)
+        self.screen.blit(mt, mt.get_rect(center=(cx, cy - 30)))
+        st = f_sub.render(sub, True, (100, 110, 130))
+        self.screen.blit(st, st.get_rect(center=(cx, cy - 8)))
+
+        yes_rect, no_rect = self._confirm_rects()
+        pygame.draw.rect(self.screen, C_SEL_BG, yes_rect, border_radius=8)
+        yt = self._font(15).render("Yes", True, C_SEL_TXT)
+        self.screen.blit(yt, yt.get_rect(center=yes_rect.center))
+
+        pygame.draw.rect(self.screen, C_BTN, no_rect, border_radius=8)
+        nt = self._font(15).render("Cancel", True, C_BTN_TXT)
+        self.screen.blit(nt, nt.get_rect(center=no_rect.center))
+
     def _game_click(self, pos: tuple[int, int]) -> None:
+        # Confirm dialog intercepts all clicks while open
+        if self._confirm_action is not None:
+            yes_rect, no_rect = self._confirm_rects()
+            if yes_rect.collidepoint(pos):
+                if self._confirm_action == "commit":
+                    self._do_commit()
+                else:
+                    self._do_reset()
+                self._confirm_action = None
+            elif no_rect.collidepoint(pos):
+                self._confirm_action = None
+            return
+
         # Toolbar buttons
         undo_rect     = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)
         bookmark_rect = pygame.Rect(PADDING + 98, HEADER_H + 5, 110, 30)
+        commit_rect   = pygame.Rect(PADDING + 216, HEADER_H + 5, 86, 30)
+        reset_rect    = pygame.Rect(PADDING + 310, HEADER_H + 5, 72, 30)
         if undo_rect.collidepoint(pos):
             self.undo()
             return
         if bookmark_rect.collidepoint(pos):
             self.toggle_bookmark()
+            return
+        if commit_rect.collidepoint(pos):
+            if self.bookmark_state is not None:
+                self._confirm_action = "commit"
+            return
+        if reset_rect.collidepoint(pos):
+            self._confirm_action = "reset"
             return
 
         mx, my = pos
@@ -817,15 +926,27 @@ class FieldGame:
                 if len(self.bookmark_undo_stack) > 100:
                     self.bookmark_undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
-            # Round-trip collapse: if the board has returned to a state that's
-            # already in the undo stack, trim everything from that point forward
-            # so cycling a cell back to its original colour leaves no history.
+            # Round-trip collapse for normal mode: if the board matches a
+            # previously-seen snapshot, trim everything from that point forward.
             if not cell.locked and not in_bookmark:
                 current = self._snapshot()
                 for i in range(len(self.undo_stack) - 2, -1, -1):
                     if self.undo_stack[i] == current:
                         del self.undo_stack[i:]
                         break
+            # Round-trip collapse for bookmark mode: if this cell was cycled
+            # back to its original color, remove all its log entries.
+            elif not cell.locked and in_bookmark and self.bookmark_undo_stack:
+                first_idx = next(
+                    (i for i, e in enumerate(self.bookmark_undo_stack)
+                     if e[0] == row and e[1] == col),
+                    None,
+                )
+                if first_idx is not None and cell.color == self.bookmark_undo_stack[first_idx][2]:
+                    self.bookmark_undo_stack = [
+                        e for e in self.bookmark_undo_stack
+                        if not (e[0] == row and e[1] == col)
+                    ]
             if self.grid.is_solved():
                 self.state = "won"
 
@@ -988,6 +1109,25 @@ class FieldGame:
         bt = self._font(14).render(bm_label, True, bm_tc)
         self.screen.blit(bt, bt.get_rect(center=bookmark_rect.center))
 
+        # Commit button — only active in bookmark mode
+        commit_rect = pygame.Rect(PADDING + 216, HEADER_H + 5, 86, 30)
+        if bookmark_active:
+            cm_bg = C_BTN_HOVER if self._hover_commit else C_BTN
+            cm_tc = C_BTN_TXT
+        else:
+            cm_bg = (180, 185, 200)
+            cm_tc = (210, 213, 225)
+        pygame.draw.rect(self.screen, cm_bg, commit_rect, border_radius=6)
+        ct = self._font(14).render("\u2713  Commit", True, cm_tc)
+        self.screen.blit(ct, ct.get_rect(center=commit_rect.center))
+
+        # Reset button — always active
+        reset_rect = pygame.Rect(PADDING + 310, HEADER_H + 5, 72, 30)
+        rs_bg = C_BTN_HOVER if self._hover_reset else C_BTN
+        pygame.draw.rect(self.screen, rs_bg, reset_rect, border_radius=6)
+        rt = self._font(14).render("\u21ba  Reset", True, C_BTN_TXT)
+        self.screen.blit(rt, rt.get_rect(center=reset_rect.center))
+
         # ---- Grid ----
         in_bookmark = self.bookmark_state is not None
         satisfied = g.satisfied_clues_bookmark() if in_bookmark else g.satisfied_clues()
@@ -1058,6 +1198,10 @@ class FieldGame:
             ws    = f_big.render("You Win!", True, (20, 40, 100))
             self.screen.blit(ws, wr.move(3, 4))
             self.screen.blit(wt, wr)
+
+        # ---- Confirm dialog (always on top) ----
+        if self._confirm_action is not None:
+            self._draw_confirm_dialog()
 
 
 # ---------------------------------------------------------------------------
