@@ -669,6 +669,23 @@ class FieldGame:
         self._resize(w, h)
         self.state = "playing"
 
+    def _grid_layout(self) -> tuple[int, int, int]:
+        """Return (cell_px, ox, oy) sized to fill the window and centred.
+
+        cell_px grows to consume all available space, capped so cells
+        never look absurdly large on a very wide monitor.  The grid is
+        centred horizontally and vertically in the area below the chrome.
+        """
+        assert self.grid is not None
+        w, total_h = self.screen.get_size()
+        n = self.grid.size
+        avail_w = w - 2 * PADDING
+        avail_h = total_h - HEADER_H - TOOLBAR_H - STATUS_H - 2 * PADDING
+        px = max(32, min(120, avail_w // n, avail_h // n))
+        ox = (w - n * px) // 2
+        oy = HEADER_H + TOOLBAR_H + PADDING + max(0, (avail_h - n * px) // 2)
+        return px, ox, oy
+
     def _resize(self, w: int, h: int) -> None:
         # Intentionally does nothing on state transitions — the window stays
         # open and focused.  The drawing code already reads self.screen.get_size()
@@ -733,10 +750,9 @@ class FieldGame:
             return
 
         mx, my = pos
-        ox = PADDING
-        oy = HEADER_H + TOOLBAR_H + PADDING
-        col = (mx - ox) // self.cell_px
-        row = (my - oy) // self.cell_px
+        px, ox, oy = self._grid_layout()
+        col = (mx - ox) // px
+        row = (my - oy) // px
         if self.grid and 0 <= row < self.grid.size and 0 <= col < self.grid.size:
             cell = self.grid.cells[row][col]
             in_bookmark = self.bookmark_state is not None
@@ -857,10 +873,9 @@ class FieldGame:
     def _draw_game(self) -> None:
         g = self.grid
         assert g is not None
-        ox = PADDING
-        oy = HEADER_H + TOOLBAR_H + PADDING
-        px = self.cell_px
         w, total_h = self.screen.get_size()
+        px, ox, oy = self._grid_layout()
+        self.cell_px = px   # keep in sync so external code still works
 
         f_clue   = self._font(max(12, int(px * 0.40)), bold=True)
         f_header = self._font(16, bold=True)
