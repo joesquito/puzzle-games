@@ -107,13 +107,17 @@ def init_state(size: int, puzzle_index: int = 0,
                    for r in range(size) for c in range(size)}
     move_count = 0
 
-    # Restore in-progress progress from disk if available
-    if restore:
-        session = st.session_state.get("store_session")
-        if session is not None:
-            saved = store.load_progress(session, size, puzzle_index)
-            if saved is not None:
-                cell_states, move_count = saved
+    won_flag = False
+    session  = st.session_state.get("store_session")
+
+    if restore and session is not None:
+        saved = store.load_progress(session, size, puzzle_index)
+        if saved is not None:
+            cell_states, move_count, won_flag = saved
+    elif not restore and session is not None:
+        # Reset: wipe saved state for this puzzle
+        store.clear_puzzle(session, size, puzzle_index)
+        _persist()
 
     st.session_state.update({
         "board_size":    size,
@@ -121,8 +125,7 @@ def init_state(size: int, puzzle_index: int = 0,
         "board":         board,
         "cell_states":   cell_states,
         "move_count":    move_count,
-        "won":           store.is_solved(
-            st.session_state.get("store_session") or {}, size, puzzle_index),
+        "won":           won_flag,
         "click_seq":     0,
     })
 
@@ -146,7 +149,8 @@ def save_game(game: GameState) -> None:
         size  = st.session_state["board_size"]
         index = st.session_state["puzzle_index"]
         if won:
-            store.mark_solved(session, size, index)
+            store.mark_solved(session, size, index,
+                              game.export_states(), game.move_count)
         else:
             store.save_progress(session, size, index,
                                 game.export_states(), game.move_count)

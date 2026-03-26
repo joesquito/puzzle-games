@@ -88,11 +88,24 @@ def save_session(key: str, session: dict) -> None:
 # Solved tracking
 # ---------------------------------------------------------------------------
 
-def mark_solved(session: dict, size: int, index: int) -> None:
+def mark_solved(session: dict, size: int, index: int,
+                states: dict, move_count: int) -> None:
+    """Record a puzzle as solved, keeping the final board state for display."""
     pk = puzzle_key(size, index)
     if pk not in session["solved"]:
         session["solved"].append(pk)
-    # No longer in-progress
+    # Keep the solved cell states so the board can be shown completed on return
+    session["in_progress"][pk] = {
+        "states": _states_to_json(states),
+        "moves":  move_count,
+        "solved": True,
+    }
+
+
+def clear_puzzle(session: dict, size: int, index: int) -> None:
+    """Remove solved/progress record for a puzzle (called on reset)."""
+    pk = puzzle_key(size, index)
+    session["solved"] = [s for s in session["solved"] if s != pk]
     session["in_progress"].pop(pk, None)
 
 
@@ -135,13 +148,13 @@ def save_progress(session: dict, size: int, index: int,
 
 
 def load_progress(session: dict, size: int, index: int) -> tuple | None:
-    """Return (states_dict, move_count) or None if no saved progress."""
+    """Return (states_dict, move_count, was_solved) or None if no saved progress."""
     pk  = puzzle_key(size, index)
     raw = session["in_progress"].get(pk)
     if raw is None:
         return None
     states = _states_from_json(raw.get("states", {}), size)
-    return states, raw.get("moves", 0)
+    return states, raw.get("moves", 0), raw.get("solved", False)
 
 
 # ---------------------------------------------------------------------------
