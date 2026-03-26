@@ -77,12 +77,36 @@ class DebugFieldGame(FieldGame):
                     pygame.quit()
                     sys.exit()
 
-                # Log every mouse click with full context BEFORE handling it
-                if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                # Log focus events
+                if event.type == pygame.ACTIVEEVENT:
                     t = time.monotonic() - self._t0
+                    gained = bool(event.gain)
+                    focus_type = []
+                    if event.state & 1: focus_type.append("mouse")
+                    if event.state & 2: focus_type.append("keyboard")
+                    if event.state & 4: focus_type.append("minimized")
                     log(
                         f"[frame={self._frame:5d}  t={t:.3f}s]  "
-                        f"MOUSEBUTTONDOWN  pos={event.pos}  state={self.state!r}"
+                        f"ACTIVEEVENT  {'gained' if gained else 'lost'} "
+                        f"{'+'.join(focus_type) if focus_type else '?'}  state={self.state!r}"
+                    )
+                # pygame 2.x focus events (harmless no-op on pygame 1.x)
+                elif event.type in (
+                    getattr(pygame, 'WINDOWFOCUSGAINED', -1),
+                    getattr(pygame, 'WINDOWFOCUSLOST', -2),
+                ):
+                    t = time.monotonic() - self._t0
+                    kind = "WINDOWFOCUSGAINED" if event.type == getattr(pygame, 'WINDOWFOCUSGAINED', -1) else "WINDOWFOCUSLOST"
+                    log(f"[frame={self._frame:5d}  t={t:.3f}s]  {kind}  state={self.state!r}")
+
+                # Log every mouse click with full context BEFORE handling it
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    t = time.monotonic() - self._t0
+                    focused = pygame.key.get_focused()
+                    log(
+                        f"[frame={self._frame:5d}  t={t:.3f}s]  "
+                        f"MOUSEBUTTONDOWN  pos={event.pos}  state={self.state!r}  "
+                        f"window_focused={focused}"
                     )
 
                 self._handle_event(event)

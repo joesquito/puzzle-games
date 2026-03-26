@@ -479,7 +479,13 @@ class FieldGame:
     def __init__(self) -> None:
         pygame.init()
         self.clock = pygame.time.Clock()
-        self.screen = pygame.display.set_mode((620, 520), pygame.RESIZABLE)
+        # Open one window large enough for any game state and never recreate it.
+        # Recreating the window on state transitions destroys the X11 window,
+        # causing the first post-transition click to be eaten by the WM for
+        # focus restoration instead of reaching pygame.
+        # Largest game state needs ~620 × 664 (large 10×10 puzzle); 700 gives
+        # a small amount of breathing room without looking oversized.
+        self.screen = pygame.display.set_mode((620, 700), pygame.RESIZABLE)
         pygame.display.set_caption("Field Game")
 
         self.state: str = "menu"        # "menu" | "playing" | "won"
@@ -542,6 +548,15 @@ class FieldGame:
     # ------------------------------------------------------------------
 
     def _handle_event(self, event: pygame.event.Event) -> None:
+        # User-initiated window resize (dragging the window edge).
+        # We handle this ourselves because _resize() is now a no-op for
+        # state transitions, but we still want manual resizes to work.
+        if event.type == pygame.VIDEORESIZE:
+            self.screen = pygame.display.set_mode(
+                (event.w, event.h), pygame.RESIZABLE
+            )
+            return
+
         if self.state == "menu":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self._menu_click(event.pos)
@@ -655,7 +670,10 @@ class FieldGame:
         self.state = "playing"
 
     def _resize(self, w: int, h: int) -> None:
-        self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+        # Intentionally does nothing on state transitions — the window stays
+        # open and focused.  The drawing code already reads self.screen.get_size()
+        # and lays out content dynamically, so no resize is needed.
+        pass
 
     # ------------------------------------------------------------------
     # Game click
