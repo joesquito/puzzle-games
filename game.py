@@ -95,6 +95,12 @@ TEXT_BOOKMARK_COLORS = {
     GREEN: (143,  87,  87),   # C_TEXT_DARK blended 50% into salmon
     BLUE:  ( 53,  88, 120),   # C_TEXT_DARK blended 50% into steelblue
 }
+# Bookmark-mode clue text when region is satisfied (solid + tentative cells counted)
+# 80% blend into the cell background — barely visible, signals "done" exploratorily
+TEXT_BOOKMARK_SATISFIED_COLORS = {
+    GREEN: (207, 111, 103),   # C_TEXT_DARK blended 80% into salmon
+    BLUE:  ( 63, 113, 156),   # C_TEXT_DARK blended 80% into steelblue
+}
 
 # Cycle table for bookmark mode (tentative paints)
 _BOOKMARK_CYCLE = {
@@ -413,6 +419,49 @@ class Grid:
                 region = self.flood_fill(r, c, cell.color)
                 for x in region:
                     visited.add((x.row, x.col))
+                size = len(region)
+                for x in region:
+                    if x.clue is not None and x.clue != "?" and x.clue == size:
+                        result.add((x.row, x.col))
+        return result
+
+    def satisfied_clues_bookmark(self) -> set[tuple[int, int]]:
+        """Like satisfied_clues() but counts tentative cells as their real counterparts.
+
+        TENTATIVE_GREEN is treated as GREEN and TENTATIVE_BLUE as BLUE, so a
+        clue is considered satisfied when the combined region of solid + tentative
+        same-colour cells has exactly the right size.
+        """
+        _map = {
+            EMPTY: EMPTY,
+            GREEN: GREEN, BLUE: BLUE,
+            TENTATIVE_GREEN: GREEN, TENTATIVE_BLUE: BLUE,
+        }
+        result: set[tuple[int, int]] = set()
+        visited: set[tuple[int, int]] = set()
+        for r in range(self.size):
+            for c in range(self.size):
+                if (r, c) in visited:
+                    continue
+                mapped = _map[self.cells[r][c].color]
+                if mapped == EMPTY:
+                    continue
+                # Flood-fill using mapped colours so solid and tentative connect
+                region: list[Cell] = []
+                stack = [(r, c)]
+                seen: set[tuple[int, int]] = set()
+                while stack:
+                    cr, cc = stack.pop()
+                    if (cr, cc) in seen:
+                        continue
+                    if _map[self.cells[cr][cc].color] != mapped:
+                        continue
+                    seen.add((cr, cc))
+                    region.append(self.cells[cr][cc])
+                    for nb in self.neighbors(cr, cc):
+                        if (nb.row, nb.col) not in seen:
+                            stack.append((nb.row, nb.col))
+                visited |= seen
                 size = len(region)
                 for x in region:
                     if x.clue is not None and x.clue != "?" and x.clue == size:
@@ -940,7 +989,8 @@ class FieldGame:
         self.screen.blit(bt, bt.get_rect(center=bookmark_rect.center))
 
         # ---- Grid ----
-        satisfied = g.satisfied_clues()
+        in_bookmark = self.bookmark_state is not None
+        satisfied = g.satisfied_clues_bookmark() if in_bookmark else g.satisfied_clues()
         for r in range(g.size):
             for c in range(g.size):
                 cell = g.cells[r][c]
@@ -960,7 +1010,9 @@ class FieldGame:
 
                 # Clue number
                 if cell.clue is not None:
-                    if self.bookmark_state is not None:
+                    if in_bookmark and (r, c) in satisfied:
+                        clue_color = TEXT_BOOKMARK_SATISFIED_COLORS.get(cell.color, TEXT_COLORS[cell.color])
+                    elif in_bookmark:
                         clue_color = TEXT_BOOKMARK_COLORS.get(cell.color, TEXT_COLORS[cell.color])
                     elif (r, c) in satisfied:
                         clue_color = TEXT_FADED_COLORS.get(cell.color, TEXT_COLORS[cell.color])
