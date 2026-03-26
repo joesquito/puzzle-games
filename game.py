@@ -565,6 +565,10 @@ class FieldGame:
         # Confirm dialog: None | 'commit' | 'reset'
         self._confirm_action: Optional[str] = None
 
+        # Round-trip collapse: last cell painted — touching a different cell
+        # resets this so only consecutive paints of the same cell can collapse.
+        self._last_paint_cell: Optional[tuple[int, int]] = None
+
     # ------------------------------------------------------------------
     # Font helpers
     # ------------------------------------------------------------------
@@ -780,6 +784,7 @@ class FieldGame:
         per-cell log (row, col, prev_color) instead of full board snapshots,
         so the normal-mode snapshot path is untouched.
         """
+        self._last_paint_cell = None
         if self.bookmark_state is not None:
             if self.bookmark_undo_stack:
                 row, col, prev_color = self.bookmark_undo_stack.pop()
@@ -791,6 +796,7 @@ class FieldGame:
 
     def toggle_bookmark(self) -> None:
         """Activate bookmark (save restore point) or restore to it."""
+        self._last_paint_cell = None
         if self.bookmark_state is None:
             # Activate: save current state as restore point, start fresh bookmark history
             self.bookmark_state = self._snapshot()
@@ -926,17 +932,17 @@ class FieldGame:
                 if len(self.bookmark_undo_stack) > 100:
                     self.bookmark_undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
-            # Round-trip collapse for normal mode: if the board matches a
-            # previously-seen snapshot, trim everything from that point forward.
-            if not cell.locked and not in_bookmark:
+            same_cell = (self._last_paint_cell == (row, col))
+            self._last_paint_cell = (row, col)
+            # Round-trip collapse only fires when the same cell was painted
+            # consecutively.  Touching a different cell resets eligibility.
+            if same_cell and not cell.locked and not in_bookmark:
                 current = self._snapshot()
                 for i in range(len(self.undo_stack) - 2, -1, -1):
                     if self.undo_stack[i] == current:
                         del self.undo_stack[i:]
                         break
-            # Round-trip collapse for bookmark mode: if this cell was cycled
-            # back to its original color, remove all its log entries.
-            elif not cell.locked and in_bookmark and self.bookmark_undo_stack:
+            elif same_cell and not cell.locked and in_bookmark and self.bookmark_undo_stack:
                 first_idx = next(
                     (i for i, e in enumerate(self.bookmark_undo_stack)
                      if e[0] == row and e[1] == col),
