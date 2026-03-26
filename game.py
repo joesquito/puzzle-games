@@ -596,7 +596,8 @@ class FieldGame:
         sizes = list(SIZES.keys())
         tw = len(sizes) * btn_w + (len(sizes) - 1) * gap
         sx = cx - tw // 2
-        sy = h // 2 - 80
+        mid = h // 2 - 40
+        sy = mid - 80
         self._hover_size = None
         for i, s in enumerate(sizes):
             r = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
@@ -630,7 +631,8 @@ class FieldGame:
         sizes = list(SIZES.keys())
         tw = len(sizes) * btn_w + (len(sizes) - 1) * gap
         sx = cx - tw // 2
-        sy = h // 2 - 80
+        mid = h // 2 - 40
+        sy = mid - 80
         for i, s in enumerate(sizes):
             r = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
             if r.collidepoint(pos):
@@ -776,6 +778,7 @@ class FieldGame:
     def _draw_menu(self, mouse_pos: tuple[int, int]) -> None:
         w, h = self.screen.get_size()
         cx = w // 2
+        mid = h // 2 - 40   # shift content slightly above dead centre
 
         f_title = self._font(40, bold=True)
         f_sub   = self._font(15)
@@ -784,18 +787,18 @@ class FieldGame:
 
         # Title
         title_surf = f_title.render("FIELD GAME", True, C_HEADER_BG)
-        self.screen.blit(title_surf, title_surf.get_rect(center=(cx, h // 2 - 180)))
+        self.screen.blit(title_surf, title_surf.get_rect(center=(cx, mid - 180)))
 
         sub_surf = f_sub.render(
             "Paint every cell Blue or Salmon  •  match all field sizes  •  no same-color edges",
             True, (80, 90, 120),
         )
-        self.screen.blit(sub_surf, sub_surf.get_rect(center=(cx, h // 2 - 138)))
+        self.screen.blit(sub_surf, sub_surf.get_rect(center=(cx, mid - 138)))
 
         # Divider
         pygame.draw.line(
             self.screen, (180, 195, 220),
-            (cx - 200, h // 2 - 112), (cx + 200, h // 2 - 112), 1,
+            (cx - 200, mid - 112), (cx + 200, mid - 112), 1,
         )
 
         btn_w, btn_h, gap = 120, 46, 12
@@ -804,7 +807,7 @@ class FieldGame:
         sizes = list(SIZES.keys())
         tw = len(sizes) * btn_w + (len(sizes) - 1) * gap
         sx = cx - tw // 2
-        sy = h // 2 - 80
+        sy = mid - 80
 
         lbl = f_label.render("Grid Size", True, (50, 70, 130))
         self.screen.blit(lbl, lbl.get_rect(center=(cx, sy - 22)))
