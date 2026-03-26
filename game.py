@@ -768,6 +768,15 @@ class FieldGame:
                 if len(self.bookmark_undo_stack) > 100:
                     self.bookmark_undo_stack.pop(0)
             self.grid.paint_cell(row, col, bookmark_mode=in_bookmark)
+            # Round-trip collapse: if the board has returned to a state that's
+            # already in the undo stack, trim everything from that point forward
+            # so cycling a cell back to its original colour leaves no history.
+            if not cell.locked and not in_bookmark:
+                current = self._snapshot()
+                for i in range(len(self.undo_stack) - 2, -1, -1):
+                    if self.undo_stack[i] == current:
+                        del self.undo_stack[i:]
+                        break
             if self.grid.is_solved():
                 self.state = "won"
 
