@@ -13,6 +13,7 @@ from pathlib import Path
 
 from puzzle.models import CellState, GameState
 from puzzle.boards import get_board, list_puzzles
+import state_store as store
 
 # ---------------------------------------------------------------------------
 # Custom board component
@@ -24,19 +25,104 @@ _board_component = components.declare_component(
 
 
 # ---------------------------------------------------------------------------
+# Username / session sidebar
+# ---------------------------------------------------------------------------
+
+def _sidebar_login() -> bool:
+    """Render the sidebar user panel.  Returns True when a user is logged in."""
+    with st.sidebar:
+        st.header("Player")
+
+        if "username" not in st.session_state:
+            st.caption("Enter a username to save your progress. "
+                       "Use the same name next time to pick up where you left off.")
+            username = st.text_input("Username", key="_username_input",
+                                     placeholder="e.g. alice")
+            if st.button("Start", use_container_width=True):
+                username = username.strip()
+                if username:
+                    _do_login(username)
+                    st.rerun()
+                else:
+                    st.warning("Please enter a username.")
+            st.markdown("---")
+            st.caption("You can also play as a guest (progress not saved).")
+            if st.button("Play as guest", use_container_width=True):
+                _do_login("guest", guest=True)
+                st.rerun()
+            return False
+
+        # ── Logged in ─────────────────────────────────────────────────────
+        username = st.session_state["username"]
+        tag      = " *(guest)*" if st.session_state.get("is_guest") else ""
+        st.markdown(f"**{username}**{tag}")
+
+        session  = st.session_state["store_session"]
+        n_solved = len(session.get("solved", []))
+        st.caption(f"Puzzles solved: {n_solved}")
+
+        if st.button("Change user", use_container_width=True):
+            for k in ("username", "store_session", "store_key", "is_guest"):
+                st.session_state.pop(k, None)
+            st.rerun()
+
+        return True
+
+
+def _do_login(username: str, *, guest: bool = False) -> None:
+    if guest:
+        key     = f"guest_{id(st.session_state)}"   # ephemeral per-tab key
+        session = store.load_session.__wrapped__(key) if hasattr(store.load_session, "__wrapped__") else {}
+        session.setdefault("solved", [])
+        session.setdefault("in_progress", {})
+        session.setdefault("last_puzzle", None)
+    else:
+        key     = store.session_key_for_username(username)
+        session = store.load_session(key)
+
+    st.session_state["username"]      = username
+    st.session_state["store_key"]     = key
+    st.session_state["store_session"] = session
+    st.session_state["is_guest"]      = guest
+
+
+def _persist() -> None:
+    """Write current store_session to disk (no-op for guests)."""
+    if st.session_state.get("is_guest"):
+        return
+    key     = st.session_state.get("store_key")
+    session = st.session_state.get("store_session")
+    if key and session is not None:
+        store.save_session(key, session)
+
+
+# ---------------------------------------------------------------------------
 # Session state helpers
 # ---------------------------------------------------------------------------
 
-def init_state(size: int, puzzle_index: int = 0) -> None:
+def init_state(size: int, puzzle_index: int = 0,
+               restore: bool = True) -> None:
     board = get_board(size, puzzle_index)
+    cell_states = {(r, c): CellState.NEUTRAL
+                   for r in range(size) for c in range(size)}
+    move_count = 0
+
+    # Restore in-progress progress from disk if available
+    if restore:
+        session = st.session_state.get("store_session")
+        if session is not None:
+            saved = store.load_progress(session, size, puzzle_index)
+            if saved is not None:
+                cell_states, move_count = saved
+
     st.session_state.update({
         "board_size":    size,
         "puzzle_index":  puzzle_index,
         "board":         board,
-        "cell_states":   {(r, c): CellState.NEUTRAL
-                          for r in range(size) for c in range(size)},
-        "move_count":    0,
-        "won":           False,
+        "cell_states":   cell_states,
+        "move_count":    move_count,
+        "won":           store.is_solved(
+            st.session_state.get("store_session") or {}, size, puzzle_index),
         "click_seq":     0,
     })
 
@@ -52,7 +138,19 @@ def get_game() -> GameState:
 def save_game(game: GameState) -> None:
     st.session_state["cell_states"] = game.export_states()
     st.session_state["move_count"]  = game.move_count
-    st.session_state["won"]         = game.is_solved()
+    won = game.is_solved()
+    st.session_state["won"] = won
+
+    session = st.session_state.get("store_session")
+    if session is not None:
+        size  = st.session_state["board_size"]
+        index = st.session_state["puzzle_index"]
+        if won:
+            store.mark_solved(session, size, index)
+        else:
+            store.save_progress(session, size, index,
+                                game.export_states(), game.move_count)
+        _persist()
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +217,11 @@ def main() -> None:
     st.set_page_config(page_title="Grid Puzzle", layout="centered")
     st.title("Grid Puzzle")
 
+    logged_in = _sidebar_login()
+    if not logged_in:
+        st.info("Enter a username in the sidebar to start playing.")
+        return
+
     # ── Top controls: size + difficulty filter ────────────────────────────
     col_size, col_diff = st.columns([1, 2])
     with col_size:
@@ -150,12 +253,20 @@ def main() -> None:
     filtered_pos = max(0, min(filtered_pos, len(filtered) - 1))
     puzzle_index = filtered[filtered_pos]
 
+    # Save navigation position to store
+    session = st.session_state.get("store_session")
+    if session is not None:
+        store.save_last_puzzle(session, chosen_size, puzzle_index, diff_filter)
+
     # ── Puzzle navigation row ─────────────────────────────────────────────
     from puzzle.puzzle_catalog import CATALOG  # noqa: PLC0415
     current_diff = CATALOG[chosen_size][puzzle_index]["difficulty"]
+
+    solved_flag  = store.is_solved(session or {}, chosen_size, puzzle_index)
     diff_badge   = ("🟢 easy"   if current_diff == "easy"   else
                     "🟡 medium" if current_diff == "medium" else
                     "🔴 hard")
+    solved_badge = " ✅" if solved_flag else ""
 
     nav_prev, nav_label, nav_next, nav_reset = st.columns([1, 3, 1, 1])
     with nav_prev:
@@ -168,7 +279,8 @@ def main() -> None:
     with nav_label:
         st.markdown(
             f"<div style='text-align:center;padding-top:6px'>"
-            f"Puzzle {filtered_pos + 1} of {len(filtered)} &nbsp; {diff_badge}"
+            f"Puzzle {filtered_pos + 1} of {len(filtered)} &nbsp;"
+            f"{diff_badge}{solved_badge}"
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -181,7 +293,7 @@ def main() -> None:
             st.rerun()
     with nav_reset:
         if st.button("↺ Reset", use_container_width=True):
-            init_state(chosen_size, puzzle_index)
+            init_state(chosen_size, puzzle_index, restore=False)
             st.rerun()
 
     # Hint line
