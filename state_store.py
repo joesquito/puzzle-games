@@ -49,9 +49,21 @@ def _write_file(data: dict) -> None:
 # Session key
 # ---------------------------------------------------------------------------
 
-def session_key_for_username(username: str) -> str:
-    """Return a stable 12-char hex key derived from the (trimmed, lower) username."""
-    return hashlib.sha256(username.strip().lower().encode()).hexdigest()[:12]
+def session_key_for_username(username: str, passphrase: str = "") -> str:
+    """Return a stable 12-char hex session key.
+
+    Derivation (passphrase provided):
+        inner = sha256(passphrase)          # isolate passphrase first
+        key   = sha256(username + ":" + inner)[:12]
+
+    Without passphrase, falls back to sha256(username)[:12].
+    The passphrase is never stored — only the derived key is written to disk.
+    """
+    name = username.strip().lower()
+    if passphrase:
+        inner = hashlib.sha256(passphrase.encode()).hexdigest()
+        return hashlib.sha256(f"{name}:{inner}".encode()).hexdigest()[:12]
+    return hashlib.sha256(name.encode()).hexdigest()[:12]
 
 
 # ---------------------------------------------------------------------------

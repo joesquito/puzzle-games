@@ -34,14 +34,24 @@ def _sidebar_login() -> bool:
         st.header("Player")
 
         if "username" not in st.session_state:
-            st.caption("Enter a username to save your progress. "
-                       "Use the same name next time to pick up where you left off.")
-            username = st.text_input("Username", key="_username_input",
-                                     placeholder="e.g. alice")
+            st.caption(
+                "Enter a username to save your progress. "
+                "Use the same name (and passphrase, if set) next time to pick up where you left off."
+            )
+            username   = st.text_input("Username", key="_username_input",
+                                       placeholder="e.g. alice")
+            passphrase = st.text_input("Passphrase *(optional)*",
+                                       key="_passphrase_input",
+                                       type="password",
+                                       placeholder="leave blank for no passphrase")
+            st.caption(
+                ":lock: The passphrase is **never stored** — only a derived key "
+                "is saved. If you forget it your progress cannot be recovered."
+            )
             if st.button("Start", use_container_width=True):
                 username = username.strip()
                 if username:
-                    _do_login(username)
+                    _do_login(username, passphrase=passphrase)
                     st.rerun()
                 else:
                     st.warning("Please enter a username.")
@@ -53,8 +63,10 @@ def _sidebar_login() -> bool:
             return False
 
         # ── Logged in ─────────────────────────────────────────────────────
-        username = st.session_state["username"]
-        tag      = " *(guest)*" if st.session_state.get("is_guest") else ""
+        username   = st.session_state["username"]
+        has_phrase = st.session_state.get("has_passphrase", False)
+        tag        = " *(guest)*" if st.session_state.get("is_guest") else (
+                     " :lock:" if has_phrase else "")
         st.markdown(f"**{username}**{tag}")
 
         session  = st.session_state["store_session"]
@@ -69,21 +81,19 @@ def _sidebar_login() -> bool:
         return True
 
 
-def _do_login(username: str, *, guest: bool = False) -> None:
+def _do_login(username: str, *, passphrase: str = "", guest: bool = False) -> None:
     if guest:
         key     = f"guest_{id(st.session_state)}"   # ephemeral per-tab key
-        session = store.load_session.__wrapped__(key) if hasattr(store.load_session, "__wrapped__") else {}
-        session.setdefault("solved", [])
-        session.setdefault("in_progress", {})
-        session.setdefault("last_puzzle", None)
+        session = {"solved": [], "in_progress": {}, "last_puzzle": None}
     else:
-        key     = store.session_key_for_username(username)
+        key     = store.session_key_for_username(username, passphrase)
         session = store.load_session(key)
 
-    st.session_state["username"]      = username
-    st.session_state["store_key"]     = key
-    st.session_state["store_session"] = session
-    st.session_state["is_guest"]      = guest
+    st.session_state["username"]       = username
+    st.session_state["store_key"]      = key
+    st.session_state["store_session"]  = session
+    st.session_state["is_guest"]       = guest
+    st.session_state["has_passphrase"] = bool(passphrase and not guest)
 
 
 def _persist() -> None:
