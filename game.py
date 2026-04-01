@@ -16,9 +16,11 @@ Run:
 
 from __future__ import annotations
 
+import json
 import random
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Optional
 
 import pygame
@@ -120,6 +122,8 @@ MAX_UNDO  = 100
 
 C_BTN_DISABLED     = (180, 185, 200)
 C_BTN_DISABLED_TXT = (210, 213, 225)
+
+SAVE_FILE = Path(__file__).with_name("save_data.json")
 
 # ---------------------------------------------------------------------------
 # Puzzle generator
@@ -546,6 +550,7 @@ class FieldGame:
         self.cell_px: int = 80
 
         # Menu state
+        self._solved_cache: dict = self._load_all_saves()
         self.sel_size:   str = "small"
         self.sel_puzzle: int = 0          # 0-indexed
 
@@ -604,6 +609,80 @@ class FieldGame:
         self.bookmark_state = None
 
     # ------------------------------------------------------------------
+    # Save / load
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _puzzle_key(size_name: str, puzzle_idx: int) -> str:
+        return f"{size_name}:{puzzle_idx}"
+
+    def _load_all_saves(self) -> dict:
+        """Load the save file, returning {} on any error."""
+        try:
+            return json.loads(SAVE_FILE.read_text())
+        except (FileNotFoundError, json.JSONDecodeError, OSError):
+            return {}
+
+    def _save_state(self) -> None:
+        """Persist current game state to disk."""
+        if self.grid is None:
+            return
+        key = self._puzzle_key(self.sel_size, self.sel_puzzle)
+        saves = self._load_all_saves()
+
+        # Extract only unlocked cell colors (locked cells are fixed by the puzzle)
+        colors = [
+            [cell.color for cell in row]
+            for row in self.grid.cells
+        ]
+        entry: dict = {
+            "colors": colors,
+            "solved": self.state == "won",
+            "undo_stack": self.undo_stack,
+            "bookmark_state": self.bookmark_state,
+            "bookmark_undo_stack": [list(e) for e in self.bookmark_undo_stack],
+        }
+        saves[key] = entry
+        try:
+            SAVE_FILE.write_text(json.dumps(saves))
+        except OSError:
+            pass
+
+    def _load_state(self) -> bool:
+        """Restore saved state for the current puzzle. Returns True if loaded."""
+        if self.grid is None:
+            return False
+        key = self._puzzle_key(self.sel_size, self.sel_puzzle)
+        saves = self._load_all_saves()
+        entry = saves.get(key)
+        if entry is None:
+            return False
+        colors = entry.get("colors")
+        if not colors:
+            return False
+
+        # Restore unlocked cell colors
+        for r, row in enumerate(self.grid.cells):
+            for c, cell in enumerate(row):
+                if not cell.locked and r < len(colors) and c < len(colors[r]):
+                    cell.color = colors[r][c]
+
+        self.undo_stack = entry.get("undo_stack", [])
+        self.bookmark_state = entry.get("bookmark_state")
+        self.bookmark_undo_stack = [
+            tuple(e) for e in entry.get("bookmark_undo_stack", [])
+        ]
+
+        if entry.get("solved"):
+            self.state = "won"
+        return True
+
+    def _is_puzzle_solved(self, size_name: str, puzzle_idx: int) -> bool:
+        """Check if a puzzle was previously completed, from cached save data."""
+        entry = self._solved_cache.get(self._puzzle_key(size_name, puzzle_idx))
+        return bool(entry and entry.get("solved"))
+
+    # ------------------------------------------------------------------
     # Main loop
     # ------------------------------------------------------------------
 
@@ -612,6 +691,7 @@ class FieldGame:
             mouse_pos = pygame.mouse.get_pos()
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
+                    self._save_state()
                     pygame.quit()
                     sys.exit()
                 self._handle_event(event)
@@ -655,6 +735,8 @@ class FieldGame:
                     if self._confirm_action is not None:
                         self._confirm_action = None
                     else:
+                        self._save_state()
+                        self._solved_cache = self._load_all_saves()
                         self.state = "menu"
                         self._resize(620, 520)
                 elif event.key == pygame.K_u:
@@ -664,6 +746,8 @@ class FieldGame:
 
         elif self.state == "won":
             if event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
+                self._save_state()
+                self._solved_cache = self._load_all_saves()
                 self.state = "menu"
                 self._resize(620, 520)
 
@@ -752,12 +836,17 @@ class FieldGame:
         self.undo_stack = []
         self.bookmark_undo_stack = []
         self.bookmark_state = None
+        self._confirm_action = None
+        self._last_paint_cell = None
+        # Restore saved progress (or solved state) if available
+        self._load_state()
         self.cell_px = max(48, min(88, 500 // n))
         grid_px = n * self.cell_px
         w = grid_px + PADDING * 2
         h = grid_px + HEADER_H + TOOLBAR_H + STATUS_H + PADDING * 2
         self._resize(w, h)
-        self.state = "playing"
+        if self.state != "won":
+            self.state = "playing"
 
     def _grid_layout(self) -> tuple[int, int, int]:
         """Return (cell_px, ox, oy) sized to fill the window and centred.
@@ -844,6 +933,7 @@ class FieldGame:
         self.bookmark_state = None
         if self.grid.is_solved():
             self.state = "won"
+            self._save_state()
 
     def _do_reset(self) -> None:
         """Exit bookmark mode (discarding tentative changes), then clear all unlocked cells."""
@@ -970,6 +1060,7 @@ class FieldGame:
                     ]
             if self.grid.is_solved():
                 self.state = "won"
+                self._save_state()
 
     # ------------------------------------------------------------------
     # Drawing — menu
@@ -1044,10 +1135,12 @@ class FieldGame:
         lbl2 = f_label.render("Puzzle", True, (50, 70, 130))
         self.screen.blit(lbl2, lbl2.get_rect(center=(cx, psy - 22)))
 
+        f_check = self._font(11)
         for i in range(10):
             row_i, col_i = divmod(i, 5)
             rect = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
             has_puzzle = i < available
+            solved     = has_puzzle and self._is_puzzle_solved(self.sel_size, i)
             is_sel     = i == self.sel_puzzle and has_puzzle
             is_hover   = i == self._hover_puzzle and not is_sel and has_puzzle
             if is_sel:
@@ -1061,6 +1154,9 @@ class FieldGame:
             pygame.draw.rect(self.screen, bg, rect, border_radius=8)
             t = f_btn.render(str(i + 1), True, tc)
             self.screen.blit(t, t.get_rect(center=rect.center))
+            if solved:
+                check = f_check.render("\u2713", True, C_STATUS_OK if not is_sel else C_SEL_TXT)
+                self.screen.blit(check, check.get_rect(topright=(rect.right - 3, rect.top + 2)))
 
         # --- Play button ---
         play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
