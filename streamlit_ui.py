@@ -331,7 +331,20 @@ def main() -> None:
         if result.get("seq", 0) > click_seq:
             st.session_state["click_seq"] = result["seq"]
             r_str, c_str = result["cell"].split("_")
-            game.cycle_cell(int(r_str), int(c_str))
+            r, c = int(r_str), int(c_str)
+            # Component sends the already-cycled target state; set it directly
+            # so the server stays in sync with what the user already sees.
+            _STATE_MAP = {
+                "neutral":    CellState.NEUTRAL,
+                "eliminated": CellState.ELIMINATED,
+                "circled":    CellState.CIRCLED,
+            }
+            target = _STATE_MAP.get(result.get("state"), None)
+            if target is not None:
+                game.board.cells[r][c].state = target
+                game.move_count += 1
+            else:
+                game.cycle_cell(r, c)   # fallback for older component format
             save_game(game)
             st.rerun()
 
