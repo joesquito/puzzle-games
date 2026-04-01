@@ -152,22 +152,24 @@ function post(type, data) {
 }
 
 let seq = 0;
-const localStates  = {};   // optimistic cell states, ahead of Python
-const clickTimers  = {};   // debounce timer per cell key
+let lastServerSeq = 0;       // tracks highest seq Python has confirmed
+const localStates  = {};     // optimistic cell states, ahead of Python
+const clickTimers  = {};     // debounce timer per cell key
 
 window.addEventListener('message', ev => {
   if (ev.data.type !== 'streamlit:render') return;
 
-  const args       = ev.data.args;
-  const serverSeq  = args.click_seq || 0;
+  const args      = ev.data.args;
+  const serverSeq = args.click_seq || 0;
 
-  // If Python's seq diverged (e.g. navigation reset it), cancel stale timers
-  if (serverSeq !== seq) {
+  // Only reset on navigation: Python resets click_seq to 0 (goes backwards)
+  if (serverSeq < lastServerSeq) {
     Object.values(clickTimers).forEach(clearTimeout);
     Object.keys(clickTimers).forEach(k => delete clickTimers[k]);
     Object.keys(localStates).forEach(k => delete localStates[k]);
     seq = serverSeq;
   }
+  lastServerSeq = serverSeq;
 
   // Sync server state into localStates for cells with no pending timer
   Object.entries(args.cell_states).forEach(([k, v]) => {
