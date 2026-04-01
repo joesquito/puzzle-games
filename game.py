@@ -190,9 +190,10 @@ def _verify_gen(grid: list[list[int]], n: int, clues: dict) -> bool:
 
 
 def _solve_gen(grid: list[list[int]], n: int, clues: dict,
-               sols: list, limit: int, nodes: list) -> None:
+               sols: list, limit: int, nodes: list,
+               node_limit: int = 40_000) -> None:
     """Backtracking solver; fills *sols* up to *limit* complete solutions."""
-    if nodes[0] > 40_000:
+    if nodes[0] > node_limit:
         return
     nodes[0] += 1
     for r in range(n):
@@ -202,7 +203,7 @@ def _solve_gen(grid: list[list[int]], n: int, clues: dict,
             for color in (GREEN, BLUE):
                 grid[r][c] = color
                 if not _prune(grid, n, r, c, clues):
-                    _solve_gen(grid, n, clues, sols, limit, nodes)
+                    _solve_gen(grid, n, clues, sols, limit, nodes, node_limit)
                 grid[r][c] = EMPTY
                 if len(sols) >= limit:
                     return
@@ -257,12 +258,22 @@ def _random_coloring(n: int, rng: random.Random,
     return grid
 
 
-def _generate_puzzle(n: int, seed: int, verify_unique: bool = True):
-    """Return a clue dict ``{(r,c): (size, color)}`` or ``{}`` on failure."""
-    rng      = random.Random(seed)
-    blob_sz  = max(2, n // 2)                    # target blob size before merging
-    min_comp = n + 2                             # need enough distinct fields
-    max_comp = n * n // 3                        # reject one huge blob dominating
+def _generate_puzzle(n: int, seed: int, verify_unique: bool = True,
+                     blob_sz: int = 0, min_comp: int = 0,
+                     max_comp: int = 0, node_limit: int = 40_000):
+    """Return a clue dict ``{(r,c): (size, color)}`` or ``{}`` on failure.
+
+    *blob_sz*  — max target size for each random blob (0 = auto).
+    *min_comp* — minimum number of distinct fields required (0 = auto).
+    *max_comp* — reject if any single field exceeds this (0 = auto).
+    """
+    rng = random.Random(seed)
+    if blob_sz <= 0:
+        blob_sz = max(2, n // 2)
+    if min_comp <= 0:
+        min_comp = n + 2
+    if max_comp <= 0:
+        max_comp = n * n // 3
     for _ in range(400):
         grid = _random_coloring(n, rng, max_sz=blob_sz)
         # Extract connected components (the actual fields)
@@ -290,7 +301,7 @@ def _generate_puzzle(n: int, seed: int, verify_unique: bool = True):
             for (r, c), (sz, col) in clues.items():
                 test[r][c] = col
             sols, nodes = [], [0]
-            _solve_gen(test, n, clues, sols, 2, nodes)
+            _solve_gen(test, n, clues, sols, 2, nodes, node_limit)
             if len(sols) != 1:
                 continue                          # not uniquely solvable
         return clues
@@ -298,24 +309,66 @@ def _generate_puzzle(n: int, seed: int, verify_unique: bool = True):
 
 
 # ---------------------------------------------------------------------------
-# Puzzle bank  (10 puzzles per grid size, generated at module load)
+# Puzzle bank  (10 puzzles per grid size, cached after first generation)
 # ---------------------------------------------------------------------------
 
+PUZZLE_CACHE = Path(__file__).with_name("puzzle_cache.json")
+
+# Generation config version — bump when generation parameters change so
+# stale caches are regenerated automatically.
+_GEN_VERSION = 2
+
 def _init_puzzles() -> dict[int, list]:
-    """Generate up to 10 puzzles for each grid size."""
-    out: dict[int, list] = {5: [], 7: [], 10: []}
-    cfg = [
-        (5,  range(0,   100), True),   # 5×5 — fast enough for uniqueness check
-        (7,  range(100, 300), False),  # 7×7 — skip uniqueness to keep startup fast
-        (10, range(300, 600), False),  # 10×10 — same
+    """Load puzzles from cache, or generate and cache them."""
+    # Try loading from cache
+    try:
+        raw = json.loads(PUZZLE_CACHE.read_text())
+        if raw.get("version") == _GEN_VERSION:
+            out: dict[int, list] = {}
+            for n_str, puzzle_list in raw["puzzles"].items():
+                n = int(n_str)
+                out[n] = [
+                    {(int(k.split(",")[0]), int(k.split(",")[1])): tuple(v)
+                     for k, v in p.items()}
+                    for p in puzzle_list
+                ]
+            return out
+    except (FileNotFoundError, json.JSONDecodeError, OSError, KeyError):
+        pass
+
+    # Generate fresh puzzles
+    out = {5: [], 7: [], 10: []}
+    # 7×7 uses smaller blobs and more fields so puzzles are full of 2s and 3s
+    # that let the player make incremental progress by deduction.
+    cfg: list[tuple] = [
+        (5,  range(0,    100), True,  {}),
+        (7,  range(100,  600), True,  {"blob_sz": 3, "min_comp": 13,
+                                       "max_comp": 7, "node_limit": 60_000}),
+        (10, range(600, 1000), False, {}),
     ]
-    for n, seeds, unique in cfg:
+    for n, seeds, unique, kwargs in cfg:
         for seed in seeds:
             if len(out[n]) >= 10:
                 break
-            clues = _generate_puzzle(n, seed, verify_unique=unique)
+            clues = _generate_puzzle(n, seed, verify_unique=unique, **kwargs)
             if clues:
                 out[n].append(clues)
+
+    # Write cache
+    serializable = {
+        "version": _GEN_VERSION,
+        "puzzles": {
+            str(n): [
+                {f"{r},{c}": list(v) for (r, c), v in p.items()}
+                for p in puzzles
+            ]
+            for n, puzzles in out.items()
+        },
+    }
+    try:
+        PUZZLE_CACHE.write_text(json.dumps(serializable))
+    except OSError:
+        pass
     return out
 
 
