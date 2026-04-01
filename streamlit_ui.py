@@ -224,6 +224,45 @@ def _board_args(game: GameState) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Board fragment — reruns in isolation on every cell click, so the outer
+# page (and its set_page_config title) is never touched during gameplay.
+# ---------------------------------------------------------------------------
+
+_STATE_MAP = {
+    "neutral":    CellState.NEUTRAL,
+    "eliminated": CellState.ELIMINATED,
+    "circled":    CellState.CIRCLED,
+}
+
+
+@st.fragment
+def board_fragment() -> None:
+    if st.session_state.get("won"):
+        st.success(f"🎉 Puzzle solved in {st.session_state['move_count']} moves!")
+
+    game    = get_game()
+    size    = game.board.size
+    board_h = 64 + size * 68 + 20
+    result  = _board_component(**_board_args(game), key="board_grid",
+                               default=None, height=board_h)
+
+    click_seq = st.session_state.get("click_seq", 0)
+    if result and isinstance(result, dict):
+        if result.get("seq", 0) > click_seq:
+            st.session_state["click_seq"] = result["seq"]
+            r_str, c_str = result["cell"].split("_")
+            r, c = int(r_str), int(c_str)
+            target = _STATE_MAP.get(result.get("state"))
+            if target is not None:
+                game.board.cells[r][c].state = target
+                game.move_count += 1
+            else:
+                game.cycle_cell(r, c)
+            save_game(game)
+            st.rerun(scope="fragment")
+
+
+# ---------------------------------------------------------------------------
 # Main Streamlit app
 # ---------------------------------------------------------------------------
 
@@ -316,37 +355,8 @@ def main() -> None:
         "**3 clicks** → neutral  |  Small red corner = region target"
     )
 
-    if st.session_state.get("won"):
-        st.success(f"🎉 Puzzle solved in {st.session_state['move_count']} moves!")
-
-    # ── Board widget ──────────────────────────────────────────────────────
-    game   = get_game()
-    size   = game.board.size
-    board_h = 64 + size * 68 + 20
-    result  = _board_component(**_board_args(game), key="board_grid",
-                               default=None, height=board_h)
-
-    click_seq = st.session_state.get("click_seq", 0)
-    if result and isinstance(result, dict):
-        if result.get("seq", 0) > click_seq:
-            st.session_state["click_seq"] = result["seq"]
-            r_str, c_str = result["cell"].split("_")
-            r, c = int(r_str), int(c_str)
-            # Component sends the already-cycled target state; set it directly
-            # so the server stays in sync with what the user already sees.
-            _STATE_MAP = {
-                "neutral":    CellState.NEUTRAL,
-                "eliminated": CellState.ELIMINATED,
-                "circled":    CellState.CIRCLED,
-            }
-            target = _STATE_MAP.get(result.get("state"), None)
-            if target is not None:
-                game.board.cells[r][c].state = target
-                game.move_count += 1
-            else:
-                game.cycle_cell(r, c)   # fallback for older component format
-            save_game(game)
-            st.rerun()
+    # ── Board (fragment: reruns on clicks without touching the page title) ──
+    board_fragment()
 
     # ── Legend ────────────────────────────────────────────────────────────
     st.markdown("---")
