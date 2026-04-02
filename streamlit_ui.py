@@ -228,13 +228,6 @@ def _board_args(game: GameState) -> dict:
 # page (and its set_page_config title) is never touched during gameplay.
 # ---------------------------------------------------------------------------
 
-_STATE_MAP = {
-    "neutral":    CellState.NEUTRAL,
-    "eliminated": CellState.ELIMINATED,
-    "circled":    CellState.CIRCLED,
-}
-
-
 @st.fragment
 def board_fragment() -> None:
     if st.session_state.get("won"):
@@ -251,13 +244,7 @@ def board_fragment() -> None:
         if result.get("seq", 0) > click_seq:
             st.session_state["click_seq"] = result["seq"]
             r_str, c_str = result["cell"].split("_")
-            r, c = int(r_str), int(c_str)
-            target = _STATE_MAP.get(result.get("state"))
-            if target is not None:
-                game.board.cells[r][c].state = target
-                game.move_count += 1
-            else:
-                game.cycle_cell(r, c)
+            game.cycle_cell(int(r_str), int(c_str))
             save_game(game)
             try:
                 st.rerun(scope="fragment")

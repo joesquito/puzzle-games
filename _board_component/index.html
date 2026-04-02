@@ -49,33 +49,6 @@ function sumColor(s, t) {
 function border(thick) {
   return thick ? '3px solid #1e1e1e' : '1px solid #c8c8c4';
 }
-function cycleState(s) {
-  return s === 'neutral' ? 'eliminated' : s === 'eliminated' ? 'circled' : 'neutral';
-}
-
-// ── Optimistic cell update (no re-render needed) ──────────────────────────
-function applyState(el, state) {
-  el.style.background = BG[state] || '#fff';
-  el.querySelectorAll('.ring, .strike').forEach(e => e.remove());
-  const val = el.querySelector('.val');
-  val.style.color = TC[state] || '#000';
-  if (state === 'circled') {
-    const ring = document.createElement('div');
-    ring.className = 'ring';
-    ring.style.inset = '5px';
-    el.insertBefore(ring, val);
-  } else if (state === 'eliminated') {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'strike');
-    const ln = document.createElementNS(ns, 'line');
-    ln.setAttribute('x1', '8');  ln.setAttribute('y1', '8');
-    ln.setAttribute('x2', String(CP-8)); ln.setAttribute('y2', String(CP-8));
-    ln.setAttribute('stroke', '#a0a0a0'); ln.setAttribute('stroke-width', '2');
-    svg.appendChild(ln);
-    el.insertBefore(svg, val);
-  }
-}
 
 function buildHTML(args) {
   const { size, cells, cell_states, row_targets, col_targets,
@@ -114,7 +87,7 @@ function buildHTML(args) {
     for (let c = 0; c < size; c++) {
       const key   = r + '_' + c;
       const cell  = cells[r * size + c];
-      const state = localStates[key] || cell_states[key] || 'neutral';
+      const state = cell_states[key] || 'neutral';
       const bd    = region_borders[key] || {};
       const bg    = BG[state] || '#fff';
       const tc    = TC[state] || '#000';
@@ -152,50 +125,20 @@ function post(type, data) {
 }
 
 let seq = 0;
-let lastServerSeq = 0;       // tracks highest seq Python has confirmed
-const localStates  = {};     // optimistic cell states, ahead of Python
-const clickTimers  = {};     // debounce timer per cell key
 
 window.addEventListener('message', ev => {
   if (ev.data.type !== 'streamlit:render') return;
 
-  const args      = ev.data.args;
-  const serverSeq = args.click_seq || 0;
-
-  // Only reset on navigation: Python resets click_seq to 0 (goes backwards)
-  if (serverSeq < lastServerSeq) {
-    Object.values(clickTimers).forEach(clearTimeout);
-    Object.keys(clickTimers).forEach(k => delete clickTimers[k]);
-    Object.keys(localStates).forEach(k => delete localStates[k]);
-    seq = serverSeq;
-  }
-  lastServerSeq = serverSeq;
-
-  // Sync server state into localStates for cells with no pending timer
-  Object.entries(args.cell_states).forEach(([k, v]) => {
-    if (!clickTimers[k]) localStates[k] = v;
-  });
+  const args = ev.data.args;
+  seq = args.click_seq || 0;
 
   const root = document.getElementById('root');
   root.innerHTML = buildHTML(args);
 
   root.querySelectorAll('[data-cell]').forEach(el => {
     el.addEventListener('click', () => {
-      const key  = el.dataset.cell;
-      const next = cycleState(localStates[key] || 'neutral');
-
-      // Optimistic update — instant visual feedback, no round-trip yet
-      localStates[key] = next;
-      applyState(el, next);
-
-      // Capture seq now; debounce so rapid clicks on same cell batch into one
-      const mySeq = ++seq;
-      if (clickTimers[key]) clearTimeout(clickTimers[key]);
-      clickTimers[key] = setTimeout(() => {
-        delete clickTimers[key];
-        post('streamlit:setComponentValue',
-             { value: { cell: key, state: next, seq: mySeq } });
-      }, 320);
+      seq += 1;
+      post('streamlit:setComponentValue', { value: { cell: el.dataset.cell, seq } });
     });
   });
 
