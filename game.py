@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import random
 import sys
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -372,7 +373,8 @@ def _init_puzzles() -> dict[int, list]:
     return out
 
 
-PUZZLES: dict[int, list] = _init_puzzles()
+# Populated lazily in FieldGame.__init__ via a background thread.
+PUZZLES: dict[int, list] = {5: [], 7: [], 10: []}
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -598,7 +600,16 @@ class FieldGame:
         self.screen = pygame.display.set_mode((620, 700), pygame.RESIZABLE)
         pygame.display.set_caption("Field Game")
 
-        self.state: str = "menu"        # "menu" | "playing" | "won"
+        self.state: str = "loading"      # "loading" | "menu" | "playing" | "won"
+        self._loading_dots: int = 0
+        self._loading_tick: int = 0
+
+        # Generate puzzles on a background thread so the UI stays responsive.
+        def _bg_generate() -> None:
+            global PUZZLES
+            PUZZLES = _init_puzzles()
+        self._gen_thread = threading.Thread(target=_bg_generate, daemon=True)
+        self._gen_thread.start()
         self.grid: Optional[Grid] = None
         self.cell_px: int = 80
 
@@ -749,10 +760,17 @@ class FieldGame:
                     sys.exit()
                 self._handle_event(event)
 
+            # Check if background generation has finished
+            if self.state == "loading" and not self._gen_thread.is_alive():
+                self._solved_cache = self._load_all_saves()
+                self.state = "menu"
+
             self._update_hover(mouse_pos)
             self.screen.fill(C_BG)
 
-            if self.state == "menu":
+            if self.state == "loading":
+                self._draw_loading()
+            elif self.state == "menu":
                 self._draw_menu(mouse_pos)
             else:
                 self._draw_game()
@@ -773,6 +791,9 @@ class FieldGame:
                 (event.w, event.h), pygame.RESIZABLE
             )
             return
+
+        if self.state == "loading":
+            return   # ignore all input while generating
 
         if self.state == "menu":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -1116,6 +1137,27 @@ class FieldGame:
                 self._save_state()
 
     # ------------------------------------------------------------------
+    # Drawing — loading
+    # ------------------------------------------------------------------
+
+    def _draw_loading(self) -> None:
+        w, h = self.screen.get_size()
+        cx, cy = w // 2, h // 2
+
+        title = self._font(40, bold=True).render("FIELD GAME", True, C_HEADER_BG)
+        self.screen.blit(title, title.get_rect(center=(cx, cy - 60)))
+
+        self._loading_tick += 1
+        if self._loading_tick >= 20:
+            self._loading_tick = 0
+            self._loading_dots = (self._loading_dots + 1) % 4
+        dots = "." * self._loading_dots + " " * (3 - self._loading_dots)
+        msg = self._font(18).render(f"Generating puzzles{dots}", True, C_STATUS_DIM)
+        self.screen.blit(msg, msg.get_rect(center=(cx, cy + 10)))
+
+        sub = self._font(13).render("(only on first launch — results are cached)", True, (150, 160, 180))
+        self.screen.blit(sub, sub.get_rect(center=(cx, cy + 38)))
+
     # Drawing — menu
     # ------------------------------------------------------------------
 
