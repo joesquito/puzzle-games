@@ -259,7 +259,10 @@ def board_fragment() -> None:
             else:
                 game.cycle_cell(r, c)
             save_game(game)
-            st.rerun(scope="fragment")
+            try:
+                st.rerun(scope="fragment")
+            except st.errors.StreamlitAPIException:
+                st.rerun()
 
 
 # ---------------------------------------------------------------------------
