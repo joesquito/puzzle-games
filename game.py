@@ -329,7 +329,7 @@ def _init_puzzles() -> dict[int, list]:
             for n_str, puzzle_list in raw["puzzles"].items():
                 n = int(n_str)
                 out[n] = [
-                    {(int(k.split(",")[0]), int(k.split(",")[1])): tuple(v)
+                    {tuple(int(x) for x in k.split(",")): tuple(v)
                      for k, v in p.items()}
                     for p in puzzle_list
                 ]
@@ -372,9 +372,6 @@ def _init_puzzles() -> dict[int, list]:
         pass
     return out
 
-
-# Populated lazily in FieldGame.__init__ via a background thread.
-PUZZLES: dict[int, list] = {5: [], 7: [], 10: []}
 
 # ---------------------------------------------------------------------------
 # Data model
@@ -601,15 +598,14 @@ class FieldGame:
         pygame.display.set_caption("Field Game")
 
         self.state: str = "loading"      # "loading" | "menu" | "playing" | "won"
-        self._loading_dots: int = 0
-        self._loading_tick: int = 0
 
         # Generate puzzles on a background thread so the UI stays responsive.
+        self.puzzles: dict[int, list] = {5: [], 7: [], 10: []}
+        self._puzzles_ready = threading.Event()
         def _bg_generate() -> None:
-            global PUZZLES
-            PUZZLES = _init_puzzles()
-        self._gen_thread = threading.Thread(target=_bg_generate, daemon=True)
-        self._gen_thread.start()
+            self.puzzles = _init_puzzles()
+            self._puzzles_ready.set()
+        threading.Thread(target=_bg_generate, daemon=True).start()
         self.grid: Optional[Grid] = None
         self.cell_px: int = 80
 
@@ -760,8 +756,7 @@ class FieldGame:
                     sys.exit()
                 self._handle_event(event)
 
-            # Check if background generation has finished
-            if self.state == "loading" and not self._gen_thread.is_alive():
+            if self.state == "loading" and self._puzzles_ready.is_set():
                 self._solved_cache = self._load_all_saves()
                 self.state = "menu"
 
@@ -893,7 +888,7 @@ class FieldGame:
         for i in range(10):
             row_i, col_i = divmod(i, 5)
             pr = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
-            if pr.collidepoint(pos) and i < len(PUZZLES.get(n, [])):
+            if pr.collidepoint(pos) and i < len(self.puzzles.get(n, [])):
                 self.sel_puzzle = i
 
         play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
@@ -902,7 +897,7 @@ class FieldGame:
 
     def _start_game(self) -> None:
         n = SIZES[self.sel_size]
-        puzzles = PUZZLES.get(n, [])
+        puzzles = self.puzzles.get(n, [])
         if not puzzles or self.sel_puzzle >= len(puzzles):
             return
         self.grid = Grid(size=n)
@@ -1147,11 +1142,8 @@ class FieldGame:
         title = self._font(40, bold=True).render("FIELD GAME", True, C_HEADER_BG)
         self.screen.blit(title, title.get_rect(center=(cx, cy - 60)))
 
-        self._loading_tick += 1
-        if self._loading_tick >= 20:
-            self._loading_tick = 0
-            self._loading_dots = (self._loading_dots + 1) % 4
-        dots = "." * self._loading_dots + " " * (3 - self._loading_dots)
+        n_dots = (pygame.time.get_ticks() // 500) % 4
+        dots = "." * n_dots + " " * (3 - n_dots)
         msg = self._font(18).render(f"Generating puzzles{dots}", True, C_STATUS_DIM)
         self.screen.blit(msg, msg.get_rect(center=(cx, cy + 10)))
 
@@ -1200,7 +1192,7 @@ class FieldGame:
 
         for i, s in enumerate(sizes):
             rect = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
-            has_puzzle = bool(PUZZLES.get(SIZES[s]))
+            has_puzzle = bool(self.puzzles.get(SIZES[s]))
             is_sel   = s == self.sel_size
             is_hover = s == self._hover_size and not is_sel
             if is_sel:
@@ -1221,7 +1213,7 @@ class FieldGame:
 
         # --- Puzzle number buttons (two rows of 5) ---
         n_cur = SIZES[self.sel_size]
-        available = len(PUZZLES.get(n_cur, []))
+        available = len(self.puzzles.get(n_cur, []))
         pw, ph, pg = 52, 40, 8
         ptw = 5 * pw + 4 * pg
         psx = cx - ptw // 2
