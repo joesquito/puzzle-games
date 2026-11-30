@@ -4,7 +4,7 @@ Pygame desktop interface for the grid puzzle game.
 Controls:
   Left-click      – cycle cell state: neutral → eliminated → circled → neutral
   [ / ]           – previous / next puzzle
-  D               – cycle difficulty filter: Any → Easy → Medium → Any
+  D               – cycle difficulty filter: Any → Easy → Medium → Hard → Any
   R               – reset current puzzle
   6 / 8           – switch to 6×6 / 8×8 board (resets to puzzle 1)
   Escape          – quit

@@ -1,258 +1,238 @@
 """
 Offline puzzle-catalog generator.
 
-Difficulty definitions
-──────────────────────
-  easy   – ALL solution cells have values 1–3, ALL non-solution cells 6–9.
-             Every row/col/region target is small; values in any region only
-             add up one way (or very few ways), giving many immediate deductions.
-  medium – ONE "gimme" row: solution values 1–3 there, non-solution 6–9;
-             remaining rows use the standard distribution (5–9 / 1–6).
-  hard   – Standard distribution throughout (solution 5–9, non-sol 1–6);
-             all margin targets cluster around 20 (6×6) or 27 (8×8).
+Every puzzle gets its own random answer pattern, its own random regions, and
+values drawn from 1-9 the same way whether or not a cell is in the answer, so
+a number on its own says nothing about whether to circle it.
+
+Uniqueness by construction
+--------------------------
+A puzzle is kept only if it can be solved by forced moves alone (no guessing).
+If every step was forced, there was never a choice, so the answer is unique.
+
+Difficulty
+----------
+Graded by the kind of reasoning needed, not by the numbers used:
+  easy   - only simple steps: cross off a number bigger than what its row,
+           column or region still needs; fill a group when exactly one
+           combination of its open numbers adds up.
+  medium - also needs at least one step that compares several possible
+           combinations ("every way of making 14 here uses this 5").
+  hard   - the medium puzzles that needed the most such comparisons.
 
 Run:  python generate_boards.py
 """
 import random
+from itertools import combinations
 from pathlib import Path
 
-from puzzle.models import Cell, CellState, Region, Board
-from puzzle.boards import (
-    MASK_6, REGIONS_6, MASK_6B, REGIONS_6B,
-    MASK_8, REGIONS_8, MASK_8B, REGIONS_8B,
-)
-from puzzle.solver import _count_solutions
+from puzzle.boards import build_board
+from puzzle.models import CellState
+
+CATALOG_VERSION = 2       # bump when the catalog changes; saves are keyed on it
+PER_DIFFICULTY = 15
+DENSITY = 0.45            # share of cells that are circled in the answer
 
 
 # ---------------------------------------------------------------------------
-# Board builder
+# Random boards
 # ---------------------------------------------------------------------------
 
-def _make_board(size, values, mask, region_specs):
-    cells = [
-        [Cell(r, c, values[r][c], CellState.NEUTRAL, bool(mask[r][c]))
-         for c in range(size)]
-        for r in range(size)
-    ]
-    row_targets = [sum(values[r][c] for c in range(size) if mask[r][c])
-                   for r in range(size)]
-    col_targets = [sum(values[r][c] for r in range(size) if mask[r][c])
-                   for c in range(size)]
-    regions, cell_to_region = [], {}
-    for rspec in region_specs:
-        rc_list = [tuple(x) for x in rspec["cells"]]
-        target  = sum(values[r][c] for r, c in rc_list if mask[r][c])
-        reg     = Region(rspec["id"], rc_list, target)
-        regions.append(reg)
-        for rc in rc_list:
-            cell_to_region[rc] = reg
-    return Board(size, cells, regions, row_targets, col_targets, cell_to_region)
+def random_regions(n: int, rng: random.Random) -> list[dict]:
+    """Split the grid into n connected regions of roughly n cells each."""
+    cells = [(r, c) for r in range(n) for c in range(n)]
+    owner = {s: i for i, s in enumerate(rng.sample(cells, n))}
+    sizes = [1] * n
+    while len(owner) < n * n:
+        frontier = [
+            (nb, owner[x]) for x in owner
+            for nb in ((x[0] - 1, x[1]), (x[0] + 1, x[1]),
+                       (x[0], x[1] - 1), (x[0], x[1] + 1))
+            if 0 <= nb[0] < n and 0 <= nb[1] < n and nb not in owner
+        ]
+        smallest = min(sizes[i] for _, i in frontier)
+        cell, i = rng.choice([f for f in frontier if sizes[f[1]] <= smallest + 1])
+        owner[cell] = i
+        sizes[i] += 1
+    return [{"id": i, "cells": sorted(x for x in cells if owner[x] == i)}
+            for i in range(n)]
 
 
-def _num_sol(mask):
-    return sum(mask[0])
+def random_board(n: int, rng: random.Random) -> dict:
+    mask = [[int(rng.random() < DENSITY) for _ in range(n)] for _ in range(n)]
+    values = [[rng.randint(1, 9) for _ in range(n)] for _ in range(n)]
+    return {"size": n, "values": values, "solution_mask": mask,
+            "regions": random_regions(n, rng)}
 
 
 # ---------------------------------------------------------------------------
-# Generators
+# Graded solver
 # ---------------------------------------------------------------------------
 
-def try_generate_easy(size, mask, region_specs, rng):
-    """
-    Easy: ALL solution cells 1–3, ALL non-solution cells 6–9.
-
-    Every row/col/region target is very small (≤ 3×k where k = solution
-    cells per line).  Non-solution cells are obviously too large to circle.
-    Within each region the small solution values typically add up only one
-    way, giving the player many immediate forced moves.
-    """
-    for _ in range(400):
-        values = [[0] * size for _ in range(size)]
-        for r in range(size):
-            for c in range(size):
-                if mask[r][c]:
-                    values[r][c] = rng.randint(1, 3)
-                else:
-                    values[r][c] = rng.randint(6, 9)
-
-        board = _make_board(size, values, mask, region_specs)
-        if _count_solutions(board, limit=2) == 1:
-            return values, "easy"
-    return None
+def _groups(board):
+    n = board.size
+    for r in range(n):
+        yield board.cells_in_row(r), board.row_targets[r]
+    for c in range(n):
+        yield board.cells_in_col(c), board.col_targets[c]
+    for region in board.regions:
+        yield [board.get_cell(r, c) for r, c in region.cells], region.target
 
 
-def try_generate_medium(size, mask, region_specs, rng):
-    """
-    Medium: ONE 'gimme' row with solution cells 1–3 and non-solution 6–9;
-    all other rows use the standard distribution (solution 5–9, non-sol 1–6).
+def _status(cells, target):
+    neutrals = [c for c in cells if c.state == CellState.NEUTRAL]
+    needed = target - sum(c.value for c in cells if c.state == CellState.CIRCLED)
+    return neutrals, needed
 
-    The gimme row's margin target is small enough that values > 5 in that
-    row can be immediately crossed off, giving the player a head start.
-    """
-    k           = _num_sol(mask)
-    target_cap  = 5 + (k - 1)   # 7 for 6×6, 8 for 8×8
 
-    for _ in range(400):
-        gimme_r  = rng.randrange(size)
-        sol_cols = [c for c in range(size) if     mask[gimme_r][c]]
-        dis_cols = [c for c in range(size) if not mask[gimme_r][c]]
+def _subsets(neutrals, needed):
+    """Every set of open cells (as (row, col)) whose values add up to needed."""
+    return [{(c.row, c.col) for c in combo} for k in range(len(neutrals) + 1)
+            for combo in combinations(neutrals, k)
+            if sum(c.value for c in combo) == needed]
 
-        if len(dis_cols) < 2:
+
+def _simple_step(board):
+    """Apply every simple deduction once.  Returns changes, or -1 if stuck wrong."""
+    changed = 0
+    for cells, target in _groups(board):
+        neutrals, needed = _status(cells, target)
+        if needed < 0:
+            return -1
+        if not neutrals:
+            if needed != 0:
+                return -1
             continue
-
-        sol_vals = [rng.randint(1, 3) for _ in sol_cols]
-        target   = sum(sol_vals)
-        if target > target_cap:
+        for c in neutrals:
+            if c.value > needed:
+                c.state = CellState.ELIMINATED
+                changed += 1
+        neutrals, needed = _status(cells, target)
+        if not neutrals:
             continue
+        subs = _subsets(neutrals, needed)
+        if not subs:
+            return -1
+        if len(subs) == 1:
+            for c in neutrals:
+                c.state = (CellState.CIRCLED if (c.row, c.col) in subs[0]
+                           else CellState.ELIMINATED)
+                changed += 1
+    return changed
 
-        max_single = target - (k - 1)
-        low_clear  = max_single + 1
-        if low_clear > 9:
+
+def _hard_step(board):
+    """One sweep of combination-comparing deductions.
+
+    Returns (changes, combinations weighed in groups that made progress)."""
+    changed = weighed = 0
+    for cells, target in _groups(board):
+        neutrals, needed = _status(cells, target)
+        if len(neutrals) < 2 or needed < 0:
             continue
-        dis_range = list(range(low_clear, 10))
-        if not dis_range:
+        subs = _subsets(neutrals, needed)
+        if len(subs) < 2:
             continue
-
-        values = [[0] * size for _ in range(size)]
-        for c, v in zip(sol_cols, sol_vals):
-            values[gimme_r][c] = v
-        for c, v in zip(dis_cols, [rng.choice(dis_range) for _ in dis_cols]):
-            values[gimme_r][c] = v
-
-        for r in range(size):
-            if r == gimme_r:
-                continue
-            sol = [c for c in range(size) if     mask[r][c]]
-            dis = [c for c in range(size) if not mask[r][c]]
-            for c, v in zip(sol, rng.sample(range(5, 10), len(sol))):
-                values[r][c] = v
-            for c, v in zip(dis, rng.sample(range(1, 7), len(dis))):
-                values[r][c] = v
-
-        board = _make_board(size, values, mask, region_specs)
-        if _count_solutions(board, limit=2) == 1:
-            return values, "medium"
-    return None
+        always = set.intersection(*subs)
+        anywhere = set.union(*subs)
+        never = {(c.row, c.col) for c in neutrals} - anywhere
+        for c in neutrals:
+            if (c.row, c.col) in always:
+                c.state = CellState.CIRCLED
+            elif (c.row, c.col) in never:
+                c.state = CellState.ELIMINATED
+        if always or never:
+            changed += len(always) + len(never)
+            weighed += len(subs)
+    return changed, weighed
 
 
-def try_generate_hard(size, mask, region_specs, rng):
-    """
-    Hard: standard distribution (solution cells 5–9, non-solution 1–6).
-    All margins cluster around 20 (6×6) or 27 (8×8); no obvious gimme row.
-    """
-    values = [[0] * size for _ in range(size)]
-    for r in range(size):
-        sol = [c for c in range(size) if     mask[r][c]]
-        dis = [c for c in range(size) if not mask[r][c]]
-        for c, v in zip(sol, rng.sample(range(5, 10), len(sol))):
-            values[r][c] = v
-        for c, v in zip(dis, rng.sample(range(1, 7), len(dis))):
-            values[r][c] = v
-    board = _make_board(size, values, mask, region_specs)
-    if _count_solutions(board, limit=2) == 1:
-        return values, "hard"
-    return None
-
-
-# ---------------------------------------------------------------------------
-# Bulk generation for one size
-# ---------------------------------------------------------------------------
-
-TARGETS = {"easy": 15, "medium": 15, "hard": 15}
-
-
-def generate_for_size(size, layouts, seed=0, max_attempts=60000):
-    buckets     = {d: [] for d in TARGETS}
-    rng         = random.Random(seed)
-    layout_keys = list(layouts.keys())
-    generators  = {
-        "easy":   try_generate_easy,
-        "medium": try_generate_medium,
-        "hard":   try_generate_hard,
-    }
-
-    for attempt in range(max_attempts):
-        if all(len(buckets[d]) >= TARGETS[d] for d in TARGETS):
-            break
-
-        key             = layout_keys[attempt % len(layout_keys)]
-        mask, reg_specs = layouts[key]
-
-        # Pick which difficulty to try next (round-robin over unfilled buckets)
-        remaining = [d for d in ("easy", "medium", "hard")
-                     if len(buckets[d]) < TARGETS[d]]
-        if not remaining:
-            break
-        diff = remaining[attempt % len(remaining)]
-
-        result = generators[diff](size, mask, reg_specs, rng)
-        if result:
-            values, _ = result
-            buckets[diff].append({"layout": key, "values": values, "difficulty": diff})
-            n = len(buckets[diff])
-            print(f"  {size}×{size}  {diff:6s} #{n:2d}")
-
-    # Interleave: easy → medium → hard → easy → …
-    combined = []
-    iters = [iter(buckets[d]) for d in ("easy", "medium", "hard")]
+def grade(spec: dict):
+    """Solve by forced moves only.  Returns (hard_steps, weighed) or None."""
+    board = build_board(spec)
+    hard_steps = weighed = 0
     while True:
-        added = False
-        for it in iters:
-            try:
-                combined.append(next(it))
-                added = True
-            except StopIteration:
-                pass
-        if not added:
+        while (d := _simple_step(board)) > 0:
+            pass
+        if d < 0:
+            return None
+        if all(c.state != CellState.NEUTRAL for row in board.cells for c in row):
             break
-
-    totals = {d: len(buckets[d]) for d in TARGETS}
-    print(f"  → {size}×{size}: {totals}")
-    return combined
+        changed, w = _hard_step(board)
+        if changed == 0:
+            return None                       # would need a guess
+        hard_steps += 1
+        weighed += w
+    for row in board.cells:
+        for c in row:
+            assert (c.state == CellState.CIRCLED) == c.is_solution
+    return hard_steps, weighed
 
 
 # ---------------------------------------------------------------------------
-# Catalog writer
+# Catalog
 # ---------------------------------------------------------------------------
+
+def generate_for_size(n: int, seed: int) -> list[dict]:
+    rng = random.Random(seed)
+    easy, harder = [], []
+    while len(easy) < PER_DIFFICULTY or len(harder) < 2 * PER_DIFFICULTY:
+        spec = random_board(n, rng)
+        result = grade(spec)
+        if result is None:
+            continue
+        hard_steps, weighed = result
+        if hard_steps == 0:
+            if len(easy) < PER_DIFFICULTY:
+                easy.append(spec)
+        elif len(harder) < 2 * PER_DIFFICULTY:
+            harder.append((weighed, hard_steps, spec))
+    harder.sort(key=lambda h: (h[0], h[1]))
+    buckets = {
+        "easy":   easy,
+        "medium": [h[2] for h in harder[:PER_DIFFICULTY]],
+        "hard":   [h[2] for h in harder[PER_DIFFICULTY:]],
+    }
+    print(f"  {n}x{n}: easy {len(easy)}, medium/hard split at "
+          f"{harder[PER_DIFFICULTY][0]} combinations weighed")
+
+    # Interleave easy -> medium -> hard -> easy ...
+    entries = []
+    for trio in zip(buckets["easy"], buckets["medium"], buckets["hard"]):
+        for diff, spec in zip(("easy", "medium", "hard"), trio):
+            entries.append({
+                "values": spec["values"],
+                "mask": spec["solution_mask"],
+                "regions": [r["cells"] for r in spec["regions"]],
+                "difficulty": diff,
+            })
+    return entries
+
 
 def write_catalog(catalog: dict, path: Path) -> None:
     lines = [
         "# Auto-generated by generate_boards.py -- do not edit by hand.",
         "# Re-run:  python generate_boards.py",
         "",
+        f"CATALOG_VERSION = {CATALOG_VERSION}",
+        "",
         "CATALOG: dict = {",
     ]
     for size, entries in sorted(catalog.items()):
         lines.append(f"    {size}: [")
         for e in entries:
-            rows_repr = "[" + ", ".join(str(row) for row in e["values"]) + "]"
+            regions = [[list(rc) for rc in cells] for cells in e["regions"]]
             lines.append(
-                f'        {{"layout": {e["layout"]!r}, '
-                f'"values": {rows_repr}, '
-                f'"difficulty": {e["difficulty"]!r}}},'
+                f'        {{"difficulty": {e["difficulty"]!r}, '
+                f'"values": {e["values"]}, "mask": {e["mask"]}, '
+                f'"regions": {regions}}},'
             )
         lines.append("    ],")
     lines.append("}")
     path.write_text("\n".join(lines) + "\n")
-    print(f"\nWrote {path}")
+    print(f"Wrote {path}")
 
-
-# ---------------------------------------------------------------------------
-# Entry point
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    LAYOUTS_6 = {"A": (MASK_6, REGIONS_6), "B": (MASK_6B, REGIONS_6B)}
-    LAYOUTS_8 = {"A": (MASK_8, REGIONS_8), "B": (MASK_8B, REGIONS_8B)}
-
-    catalog: dict = {}
-
-    print("=== 6×6 ===")
-    catalog[6] = generate_for_size(6, LAYOUTS_6, seed=42)
-
-    print("\n=== 8×8 ===")
-    catalog[8] = generate_for_size(8, LAYOUTS_8, seed=123)
-
-    out = Path(__file__).parent / "puzzle" / "puzzle_catalog.py"
-    write_catalog(catalog, out)
-    print("Done.")
+    catalog = {6: generate_for_size(6, seed=42), 8: generate_for_size(8, seed=123)}
+    write_catalog(catalog, Path(__file__).parent / "puzzle" / "puzzle_catalog.py")

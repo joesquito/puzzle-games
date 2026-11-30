@@ -6,13 +6,14 @@ Session keys:
   "pygame"        – desktop (pygame) session, always the same
   12-char hex     – streamlit session, derived from username via SHA-256
 
-Puzzle key format: "6x6_3" (size × size underscore index)
+Puzzle key format: "v2_6x6_3" (catalog version, size, index)
 
 Session dict schema:
   {
-    "solved":      ["6x6_0", "8x8_2", ...],
+    "solved":      ["v2_6x6_0", "v2_8x8_2", ...],
     "in_progress": {
-      "6x6_1": {"circled": [[0,2],[3,5]], "crossed": [[1,1]]},
+      "v2_6x6_1": {"states": {"0_2": "circled", "1_1": "eliminated"},
+              "moves": 7, "solved": false},
       ...
     },
     "last_puzzle": {"size": 6, "index": 1, "diff_filter": null}
@@ -20,6 +21,10 @@ Session dict schema:
 """
 import hashlib
 import json
+import os
+import tempfile
+import threading
+import time
 from pathlib import Path
 
 from puzzle.models import CellState
@@ -33,16 +38,41 @@ PYGAME_KEY = "pygame"
 # File I/O
 # ---------------------------------------------------------------------------
 
+# Streamlit serves every browser session from threads in one process, and
+# each save is read-modify-write of the whole file, so serialise them.
+_LOCK = threading.Lock()
+
+
 def _load_file() -> dict:
     try:
         return json.loads(_SAVE_FILE.read_text())
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
+        return {"sessions": {}}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        # Move a damaged file aside rather than letting the next save
+        # overwrite every player's progress with an empty file.
+        try:
+            _SAVE_FILE.replace(
+                _SAVE_FILE.with_name(f"save.json.corrupt-{int(time.time())}"))
+        except OSError:
+            pass
         return {"sessions": {}}
 
 
 def _write_file(data: dict) -> None:
+    """Write atomically: a crash mid-write leaves the old file intact."""
     _SAVE_DIR.mkdir(parents=True, exist_ok=True)
-    _SAVE_FILE.write_text(json.dumps(data, indent=2))
+    fd, tmp = tempfile.mkstemp(dir=_SAVE_DIR, prefix="save.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, indent=2)
+        os.replace(tmp, _SAVE_FILE)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -70,8 +100,18 @@ def session_key_for_username(username: str, passphrase: str = "") -> str:
 # Puzzle key
 # ---------------------------------------------------------------------------
 
+def _catalog_version() -> int:
+    try:
+        from puzzle.puzzle_catalog import CATALOG_VERSION
+        return CATALOG_VERSION
+    except ImportError:
+        return 0
+
+
 def puzzle_key(size: int, index: int) -> str:
-    return f"{size}x{size}_{index}"
+    # Keyed on the catalog version so progress saved against an older
+    # catalog is never painted onto a different puzzle with the same number.
+    return f"v{_catalog_version()}_{size}x{size}_{index}"
 
 
 # ---------------------------------------------------------------------------
@@ -80,7 +120,8 @@ def puzzle_key(size: int, index: int) -> str:
 
 def load_session(key: str) -> dict:
     """Return the mutable session dict for *key* (empty dict if new)."""
-    data = _load_file()
+    with _LOCK:
+        data = _load_file()
     raw  = data.get("sessions", {}).get(key, {})
     # Ensure expected keys exist
     raw.setdefault("solved",      [])
@@ -90,10 +131,11 @@ def load_session(key: str) -> dict:
 
 
 def save_session(key: str, session: dict) -> None:
-    """Atomically persist the session dict for *key*."""
-    data = _load_file()
-    data.setdefault("sessions", {})[key] = session
-    _write_file(data)
+    """Persist the session dict for *key*, leaving other players' data alone."""
+    with _LOCK:
+        data = _load_file()
+        data.setdefault("sessions", {})[key] = session
+        _write_file(data)
 
 
 # ---------------------------------------------------------------------------
