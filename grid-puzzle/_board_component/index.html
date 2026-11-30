@@ -136,6 +136,7 @@ window.addEventListener('message', ev => {
   root.innerHTML = buildHTML(args);
 
   root.querySelectorAll('[data-cell]').forEach(el => {
+    if (args.locked) { el.style.cursor = 'default'; return; }   // solved
     el.addEventListener('click', () => {
       seq += 1;
       post('streamlit:setComponentValue', { value: { cell: el.dataset.cell, seq } });

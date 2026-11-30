@@ -74,8 +74,10 @@ def _sidebar_login() -> bool:
         st.caption(f"Puzzles solved: {n_solved}")
 
         if st.button("Change user", use_container_width=True):
-            for k in ("username", "store_session", "store_key", "is_guest"):
+            for k in ("username", "store_session", "store_key", "is_guest",
+                      "has_passphrase"):
                 st.session_state.pop(k, None)
+            _forget_board()
             st.rerun()
 
         return True
@@ -89,11 +91,19 @@ def _do_login(username: str, *, passphrase: str = "", guest: bool = False) -> No
         key     = store.session_key_for_username(username, passphrase)
         session = store.load_session(key)
 
+    _forget_board()   # the next run loads this user's own board
     st.session_state["username"]       = username
     st.session_state["store_key"]      = key
     st.session_state["store_session"]  = session
     st.session_state["is_guest"]       = guest
     st.session_state["has_passphrase"] = bool(passphrase and not guest)
+
+
+def _forget_board() -> None:
+    """Drop the loaded board so the next run reloads it for the current user."""
+    for k in ("board_size", "diff_filter", "filtered_pos", "board",
+              "cell_states", "move_count", "won"):
+        st.session_state.pop(k, None)
 
 
 def _persist() -> None:
@@ -137,6 +147,10 @@ def init_state(size: int, puzzle_index: int = 0,
         "move_count":    move_count,
         "won":           won_flag,
         "click_seq":     0,
+        # A new widget key for every board load or reset.  Streamlit keeps a
+        # widget's last value per key, so reusing one key would replay the
+        # previous board's last click onto the new board.
+        "board_nonce":   st.session_state.get("board_nonce", 0) + 1,
     })
 
 
@@ -220,6 +234,7 @@ def _board_args(game: GameState) -> dict:
         "col_sums":       [game.running_sum_col(c) for c in range(size)],
         "region_borders": region_borders,
         "click_seq":      st.session_state.get("click_seq", 0),
+        "locked":         bool(st.session_state.get("won")),
     }
 
 
@@ -236,16 +251,22 @@ def board_fragment() -> None:
     game    = get_game()
     size    = game.board.size
     board_h = 64 + size * 68 + 20
-    result  = _board_component(**_board_args(game), key="board_grid",
+    key     = f"board_grid_{st.session_state['board_nonce']}"
+    result  = _board_component(**_board_args(game), key=key,
                                default=None, height=board_h)
 
     click_seq = st.session_state.get("click_seq", 0)
     if result and isinstance(result, dict):
         if result.get("seq", 0) > click_seq:
             st.session_state["click_seq"] = result["seq"]
+            if st.session_state.get("won"):
+                return   # solved boards are read-only until Reset
             r_str, c_str = result["cell"].split("_")
             game.cycle_cell(int(r_str), int(c_str))
             save_game(game)
+            if st.session_state["won"]:
+                # Full rerun so the page-level ✅ badge updates too.
+                st.rerun()
             try:
                 st.rerun(scope="fragment")
             except st.errors.StreamlitAPIException:
