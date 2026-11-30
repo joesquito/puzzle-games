@@ -64,3 +64,8 @@ venv/
 
 # pytype static type analyzer
 .pytype/
+# Game save data (created when you play)
+field-game/save_data.json
+field-game/*.corrupt-*
+field-game/*.tmp
+field-game/debug_log.txt

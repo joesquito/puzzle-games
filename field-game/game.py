@@ -7,19 +7,24 @@ A grid-based logic puzzle. Paint every cell Green or Blue so that:
 
 Controls (in-game):
   Left-click  : cycle unlocked cell  empty → Green → Blue → empty
+  U / B       : undo / bookmark
   ESC         : return to menu
+  R           : play a solved puzzle again
+
+Puzzles come from puzzles.json (see generate_puzzles.py).
 
 Run:
-    pip install pygame
+    pip install -r requirements.txt
     python game.py
 """
 
 from __future__ import annotations
 
 import json
-import random
+import os
 import sys
-import threading
+import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -126,251 +131,55 @@ C_BTN_DISABLED_TXT = (210, 213, 225)
 
 SAVE_FILE = Path(__file__).with_name("save_data.json")
 
-# ---------------------------------------------------------------------------
-# Puzzle generator
-# ---------------------------------------------------------------------------
 
-def _adj4(n: int, r: int, c: int):
-    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-        nr, nc = r + dr, c + dc
-        if 0 <= nr < n and 0 <= nc < n:
-            yield nr, nc
-
-
-def _flood_gen(grid: list[list[int]], n: int, r: int, c: int) -> frozenset:
-    color, seen, stack = grid[r][c], set(), [(r, c)]
-    while stack:
-        cr, cc = stack.pop()
-        if (cr, cc) in seen or grid[cr][cc] != color:
-            continue
-        seen.add((cr, cc))
-        for nr, nc in _adj4(n, cr, cc):
-            stack.append((nr, nc))
-    return frozenset(seen)
-
-
-def _prune(grid: list[list[int]], n: int, r: int, c: int,
-           clues: dict) -> bool:
-    """Return True if placing grid[r][c] already violates a constraint."""
-    color = grid[r][c]
-    comp  = _flood_gen(grid, n, r, c)
-    size  = len(comp)
-    comp_clues = [clues[cell] for cell in comp
-                  if cell in clues and clues[cell][1] == color]
-    if len(comp_clues) > 1:
-        return True                          # two clue cells in one region
-    if comp_clues:
-        need = comp_clues[0][0]
-        if size > need:
-            return True                      # region already too large
-        closed = not any(
-            grid[nr][nc] == EMPTY
-            for cr, cc in comp
-            for nr, nc in _adj4(n, cr, cc)
-        )
-        if closed and size != need:
-            return True                      # sealed region with wrong size
-    return False
-
-
-def _verify_gen(grid: list[list[int]], n: int, clues: dict) -> bool:
-    """Check a fully-painted grid satisfies all clue constraints."""
-    seen: set = set()
-    for r in range(n):
-        for c in range(n):
-            if (r, c) in seen:
-                continue
-            comp  = _flood_gen(grid, n, r, c)
-            seen |= set(comp)
-            color = grid[r][c]
-            cc    = [clues[cell] for cell in comp
-                     if cell in clues and clues[cell][1] == color]
-            if len(cc) != 1 or cc[0][0] != len(comp):
-                return False
-    return True
-
-
-def _solve_gen(grid: list[list[int]], n: int, clues: dict,
-               sols: list, limit: int, nodes: list,
-               node_limit: int = 40_000) -> None:
-    """Backtracking solver; fills *sols* up to *limit* complete solutions."""
-    if nodes[0] > node_limit:
-        return
-    nodes[0] += 1
-    for r in range(n):
-        for c in range(n):
-            if grid[r][c] != EMPTY:
-                continue
-            for color in (GREEN, BLUE):
-                grid[r][c] = color
-                if not _prune(grid, n, r, c, clues):
-                    _solve_gen(grid, n, clues, sols, limit, nodes, node_limit)
-                grid[r][c] = EMPTY
-                if len(sols) >= limit:
-                    return
-            return                           # backtrack: no color worked
-    if _verify_gen(grid, n, clues):
-        sols.append(True)
-
-
-def _random_coloring(n: int, rng: random.Random,
-                     max_sz: int = 0) -> list[list[int]]:
-    """
-    Paint every cell GREEN or BLUE by growing random blobs.
-    Seeds adjacent to existing fields get the *opposite* colour to reduce
-    same-colour merging; _generate_puzzle's filters handle quality control.
-    """
-    if max_sz <= 0:
-        max_sz = max(3, n * n // (n + 2))
-    grid      = [[EMPTY] * n for _ in range(n)]
-    remaining = {(r, c) for r in range(n) for c in range(n)}
-    counts    = {GREEN: 0, BLUE: 0}
-
-    while remaining:
-        border = [(r, c) for r, c in remaining
-                  if any(grid[nr][nc] != EMPTY for nr, nc in _adj4(n, r, c))]
-        if border:
-            sr, sc = rng.choice(border)
-            adj = {grid[nr][nc] for nr, nc in _adj4(n, sr, sc)
-                   if grid[nr][nc] != EMPTY}
-            color = (BLUE   if adj == {GREEN}
-                     else GREEN if adj == {BLUE}
-                     else min(counts, key=counts.get))
-        else:
-            sr, sc = rng.choice(sorted(remaining))
-            color  = rng.choice([GREEN, BLUE])
-
-        lo     = min(2, len(remaining))
-        target = rng.randint(lo, min(max_sz, len(remaining)))
-        frontier = [(sr, sc)]
-        while frontier and target > 0:
-            i = rng.randrange(len(frontier))
-            frontier[i], frontier[-1] = frontier[-1], frontier[i]
-            r, c = frontier.pop()
-            if (r, c) not in remaining:
-                continue
-            remaining.discard((r, c))
-            grid[r][c] = color
-            counts[color] += 1
-            target -= 1
-            for nr, nc in _adj4(n, r, c):
-                if (nr, nc) in remaining:
-                    frontier.append((nr, nc))
-    return grid
-
-
-def _generate_puzzle(n: int, seed: int, verify_unique: bool = True,
-                     blob_sz: int = 0, min_comp: int = 0,
-                     max_comp: int = 0, node_limit: int = 40_000):
-    """Return a clue dict ``{(r,c): (size, color)}`` or ``{}`` on failure.
-
-    *blob_sz*  — max target size for each random blob (0 = auto).
-    *min_comp* — minimum number of distinct fields required (0 = auto).
-    *max_comp* — reject if any single field exceeds this (0 = auto).
-    """
-    rng = random.Random(seed)
-    if blob_sz <= 0:
-        blob_sz = max(2, n // 2)
-    if min_comp <= 0:
-        min_comp = n + 2
-    if max_comp <= 0:
-        max_comp = n * n // 3
-    for _ in range(400):
-        grid = _random_coloring(n, rng, max_sz=blob_sz)
-        # Extract connected components (the actual fields)
-        seen: set = set()
-        comps: list = []
-        for r in range(n):
-            for c in range(n):
-                if (r, c) not in seen:
-                    comp = _flood_gen(grid, n, r, c)
-                    seen |= set(comp)
-                    comps.append(comp)
-        if len(comps) < min_comp:
-            continue                              # too few fields
-        if max(len(c) for c in comps) > max_comp:
-            continue                              # one field is too dominant
-        # One clue cell per component
-        clues: dict = {}
-        for comp in comps:
-            cells    = list(comp)
-            r, c     = rng.choice(cells)
-            color    = grid[r][c]
-            clues[(r, c)] = (len(comp), color)
-        if verify_unique:
-            test = [[EMPTY] * n for _ in range(n)]
-            for (r, c), (sz, col) in clues.items():
-                test[r][c] = col
-            sols, nodes = [], [0]
-            _solve_gen(test, n, clues, sols, 2, nodes, node_limit)
-            if len(sols) != 1:
-                continue                          # not uniquely solvable
-        return clues
-    return {}
-
-
-# ---------------------------------------------------------------------------
-# Puzzle bank  (10 puzzles per grid size, cached after first generation)
-# ---------------------------------------------------------------------------
-
-PUZZLE_CACHE = Path(__file__).with_name("puzzle_cache.json")
-
-# Generation config version — bump when generation parameters change so
-# stale caches are regenerated automatically.
-_GEN_VERSION = 2
-
-def _init_puzzles() -> dict[int, list]:
-    """Load puzzles from cache, or generate and cache them."""
-    # Try loading from cache
+def _read_json(path: Path) -> dict:
+    """Read a JSON save file.  A missing file is empty; a corrupt one is moved
+    aside (not overwritten) so no progress is silently thrown away."""
     try:
-        raw = json.loads(PUZZLE_CACHE.read_text())
-        if raw.get("version") == _GEN_VERSION:
-            out: dict[int, list] = {}
-            for n_str, puzzle_list in raw["puzzles"].items():
-                n = int(n_str)
-                out[n] = [
-                    {tuple(int(x) for x in k.split(",")): tuple(v)
-                     for k, v in p.items()}
-                    for p in puzzle_list
-                ]
-            return out
-    except (FileNotFoundError, json.JSONDecodeError, OSError, KeyError):
-        pass
-
-    # Generate fresh puzzles
-    out = {5: [], 7: [], 10: []}
-    # 7×7 uses smaller blobs and more fields so puzzles are full of 2s and 3s
-    # that let the player make incremental progress by deduction.
-    cfg: list[tuple] = [
-        (5,  range(0,    100), True,  {}),
-        (7,  range(100,  600), True,  {"blob_sz": 3, "min_comp": 13,
-                                       "max_comp": 7, "node_limit": 60_000}),
-        (10, range(600, 1000), False, {}),
-    ]
-    for n, seeds, unique, kwargs in cfg:
-        for seed in seeds:
-            if len(out[n]) >= 10:
-                break
-            clues = _generate_puzzle(n, seed, verify_unique=unique, **kwargs)
-            if clues:
-                out[n].append(clues)
-
-    # Write cache
-    serializable = {
-        "version": _GEN_VERSION,
-        "puzzles": {
-            str(n): [
-                {f"{r},{c}": list(v) for (r, c), v in p.items()}
-                for p in puzzles
-            ]
-            for n, puzzles in out.items()
-        },
-    }
-    try:
-        PUZZLE_CACHE.write_text(json.dumps(serializable))
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return {}
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        try:
+            path.replace(path.with_name(f"{path.name}.corrupt-{int(time.time())}"))
+        except OSError:
+            pass
+        return {}
     except OSError:
-        pass
-    return out
+        return {}
+
+
+def _write_json(path: Path, data: dict) -> None:
+    """Write atomically: a crash mid-write leaves the old file intact."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+# ---------------------------------------------------------------------------
+# Puzzle bank
+# ---------------------------------------------------------------------------
+# puzzles.json is built offline by generate_puzzles.py.  Every puzzle in it
+# was solved by forced moves alone, so each has exactly one solution.
+
+PUZZLE_FILE = Path(__file__).with_name("puzzles.json")
+
+
+def _load_puzzles() -> tuple[int, dict[int, list]]:
+    """Return (bank_version, {n: [clue dict, ...]}) from puzzles.json."""
+    raw = json.loads(PUZZLE_FILE.read_text())
+    puzzles = {
+        int(n): [{(r, c): (size, color) for r, c, size, color in p} for p in plist]
+        for n, plist in raw["puzzles"].items()
+    }
+    return raw["version"], puzzles
 
 
 # ---------------------------------------------------------------------------
@@ -533,43 +342,48 @@ class Grid:
     # ------------------------------------------------------------------
 
     def validate(self) -> list[str]:
-        """Return violation strings (empty list = no violations).
+        """Return the rule breaks that are already certain (empty = none).
 
-        Tentative cells (bookmark mode) are treated as EMPTY and ignored.
+        An unfinished field is not an error: a field is only reported if it
+        is already too big, holds two numbers, or is walled off (no unpainted
+        neighbour left) at the wrong size or with no number.  Tentative cells
+        (bookmark mode) count as unpainted.  Once every cell is painted every
+        field is walled off, so this also enforces "exactly one number per
+        field, at exactly that size".  Positions are 1-based for players.
         """
-        violations: list[str] = []
+        unpainted = (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE)
+        problems: list[str] = []
         visited: set[tuple[int, int]] = set()
 
         for r in range(self.size):
             for c in range(self.size):
                 cell = self.cells[r][c]
-                if cell.color in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE) or (r, c) in visited:
+                if cell.color in unpainted or (r, c) in visited:
                     continue
-
                 region = self.flood_fill(r, c, cell.color)
-                region_set = {(x.row, x.col) for x in region}
-                for x in region:
-                    visited.add((x.row, x.col))
+                visited.update((x.row, x.col) for x in region)
+                size = len(region)
+                clued = [x for x in region if x.clue is not None]
+                closed = not any(
+                    nb.color in unpainted
+                    for x in region for nb in self.neighbors(x.row, x.col)
+                )
+                first = min(region, key=lambda x: (x.row, x.col))
+                where = clued[0] if clued else first
+                at = f"(row {where.row + 1}, column {where.col + 1})"
 
-                # Clue check
-                for x in region:
-                    if x.clue is not None and x.clue != "?":
-                        if x.clue != len(region):
-                            violations.append(
-                                f"Field at ({x.row},{x.col}): "
-                                f"clue={x.clue} but field size={len(region)}"
-                            )
-
-                # Adjacency check — same-color fields must not share an edge
-                for x in region:
-                    for nb in self.neighbors(x.row, x.col):
-                        if nb.color == cell.color and (nb.row, nb.col) not in region_set:
-                            violations.append(
-                                f"Same-color fields touch at "
-                                f"({x.row},{x.col}) ↔ ({nb.row},{nb.col})"
-                            )
-
-        return violations
+                if len(clued) > 1:
+                    nums = " and ".join(x.clue_str() for x in clued)
+                    problems.append(f"One field holds two numbers ({nums}) {at}")
+                    continue
+                clue = clued[0].clue if clued else None
+                if isinstance(clue, int) and size > clue:
+                    problems.append(f"The {clue} field is too big: {size} cells {at}")
+                elif closed and clue is None:
+                    problems.append(f"A field with no number is walled off {at}")
+                elif closed and isinstance(clue, int) and size != clue:
+                    problems.append(f"The {clue} field is walled off at {size} cells {at}")
+        return problems
 
     def is_solved(self) -> bool:
         all_painted = all(
@@ -597,16 +411,13 @@ class FieldGame:
         self.screen = pygame.display.set_mode((620, 700), pygame.RESIZABLE)
         pygame.display.set_caption("Field Game")
 
-        self.state: str = "loading"      # "loading" | "menu" | "playing" | "won"
+        self.state: str = "menu"         # "menu" | "playing" | "won"
 
-        # Generate puzzles on a background thread so the UI stays responsive.
-        self.puzzles: dict[int, list] = {5: [], 7: [], 10: []}
-        self._puzzles_ready = threading.Event()
-        def _bg_generate() -> None:
-            self.puzzles = _init_puzzles()
-            self._puzzles_ready.set()
-        threading.Thread(target=_bg_generate, daemon=True).start()
+        self.bank_version, self.puzzles = _load_puzzles()
+        self._fonts: dict[tuple[int, bool], pygame.font.Font] = {}
         self.grid: Optional[Grid] = None
+        self._grid_key: Optional[str] = None   # save key of the open puzzle
+        self._status_cache: Optional[tuple] = None
         self.cell_px: int = 80
 
         # Menu state
@@ -647,8 +458,14 @@ class FieldGame:
     # ------------------------------------------------------------------
 
     def _font(self, size: int, bold: bool = False) -> pygame.font.Font:
-        families = "Segoe UI,Helvetica Neue,Arial,sans-serif"
-        return pygame.font.SysFont(families, size, bold=bold)
+        # SysFont looks the font up and loads it from disk, so build each
+        # size once instead of on every frame.
+        key = (size, bold)
+        font = self._fonts.get(key)
+        if font is None:
+            families = "Segoe UI,Helvetica Neue,Arial,sans-serif"
+            font = self._fonts[key] = pygame.font.SysFont(families, size, bold=bold)
+        return font
 
     @staticmethod
     def _toolbar_rects() -> tuple[pygame.Rect, pygame.Rect, pygame.Rect, pygame.Rect]:
@@ -672,22 +489,19 @@ class FieldGame:
     # Save / load
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def _puzzle_key(size_name: str, puzzle_idx: int) -> str:
-        return f"{size_name}:{puzzle_idx}"
+    def _puzzle_key(self, size_name: str, puzzle_idx: int) -> str:
+        # Keyed on the bank version so progress from an older puzzle bank is
+        # never painted onto a different puzzle with the same number.
+        return f"v{self.bank_version}:{size_name}:{puzzle_idx}"
 
     def _load_all_saves(self) -> dict:
-        """Load the save file, returning {} on any error."""
-        try:
-            return json.loads(SAVE_FILE.read_text())
-        except (FileNotFoundError, json.JSONDecodeError, OSError):
-            return {}
+        return _read_json(SAVE_FILE)
 
     def _save_state(self) -> None:
-        """Persist current game state to disk."""
-        if self.grid is None:
+        """Persist the open puzzle's state to disk."""
+        if self.grid is None or self._grid_key is None:
             return
-        key = self._puzzle_key(self.sel_size, self.sel_puzzle)
+        key = self._grid_key
         saves = self._load_all_saves()
 
         # Extract only unlocked cell colors (locked cells are fixed by the puzzle)
@@ -695,16 +509,19 @@ class FieldGame:
             [cell.color for cell in row]
             for row in self.grid.cells
         ]
+        solved = self.state == "won"
         entry: dict = {
             "colors": colors,
-            "solved": self.state == "won",
+            "solved": solved,
+            # Kept after "Play again" so the menu tick survives a replay.
+            "ever_solved": solved or saves.get(key, {}).get("ever_solved", False),
             "undo_stack": self.undo_stack,
             "bookmark_state": self.bookmark_state,
             "bookmark_undo_stack": [list(e) for e in self.bookmark_undo_stack],
         }
         saves[key] = entry
         try:
-            SAVE_FILE.write_text(json.dumps(saves))
+            _write_json(SAVE_FILE, saves)
         except OSError:
             pass
 
@@ -712,9 +529,8 @@ class FieldGame:
         """Restore saved state for the current puzzle. Returns True if loaded."""
         if self.grid is None:
             return False
-        key = self._puzzle_key(self.sel_size, self.sel_puzzle)
         saves = self._load_all_saves()
-        entry = saves.get(key)
+        entry = saves.get(self._grid_key)
         if entry is None:
             return False
         colors = entry.get("colors")
@@ -740,7 +556,7 @@ class FieldGame:
     def _is_puzzle_solved(self, size_name: str, puzzle_idx: int) -> bool:
         """Check if a puzzle was previously completed, from cached save data."""
         entry = self._solved_cache.get(self._puzzle_key(size_name, puzzle_idx))
-        return bool(entry and entry.get("solved"))
+        return bool(entry and (entry.get("solved") or entry.get("ever_solved")))
 
     # ------------------------------------------------------------------
     # Main loop
@@ -756,16 +572,10 @@ class FieldGame:
                     sys.exit()
                 self._handle_event(event)
 
-            if self.state == "loading" and self._puzzles_ready.is_set():
-                self._solved_cache = self._load_all_saves()
-                self.state = "menu"
-
             self._update_hover(mouse_pos)
             self.screen.fill(C_BG)
 
-            if self.state == "loading":
-                self._draw_loading()
-            elif self.state == "menu":
+            if self.state == "menu":
                 self._draw_menu(mouse_pos)
             else:
                 self._draw_game()
@@ -786,9 +596,6 @@ class FieldGame:
                 (event.w, event.h), pygame.RESIZABLE
             )
             return
-
-        if self.state == "loading":
-            return   # ignore all input while generating
 
         if self.state == "menu":
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -814,7 +621,18 @@ class FieldGame:
                     self.toggle_bookmark()
 
         elif self.state == "won":
-            if event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
+            # R or the Reset button replays the puzzle; anything else
+            # returns to the menu.
+            replay = (
+                (event.type == pygame.KEYDOWN and event.key == pygame.K_r)
+                or (event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
+                    and self._toolbar_rects()[3].collidepoint(event.pos))
+            )
+            if replay:
+                self._do_reset()
+                self.state = "playing"
+                self._save_state()
+            elif event.type in (pygame.MOUSEBUTTONDOWN, pygame.KEYDOWN):
                 self._save_state()
                 self._solved_cache = self._load_all_saves()
                 self.state = "menu"
@@ -902,6 +720,7 @@ class FieldGame:
             return
         self.grid = Grid(size=n)
         self.grid.load_puzzle(puzzles[self.sel_puzzle])
+        self._grid_key = self._puzzle_key(self.sel_size, self.sel_puzzle)
         self.undo_stack = []
         self.bookmark_undo_stack = []
         self.bookmark_state = None
@@ -1131,25 +950,6 @@ class FieldGame:
                 self.state = "won"
                 self._save_state()
 
-    # ------------------------------------------------------------------
-    # Drawing — loading
-    # ------------------------------------------------------------------
-
-    def _draw_loading(self) -> None:
-        w, h = self.screen.get_size()
-        cx, cy = w // 2, h // 2
-
-        title = self._font(40, bold=True).render("FIELD GAME", True, C_HEADER_BG)
-        self.screen.blit(title, title.get_rect(center=(cx, cy - 60)))
-
-        n_dots = (pygame.time.get_ticks() // 500) % 4
-        dots = "." * n_dots + " " * (3 - n_dots)
-        msg = self._font(18).render(f"Generating puzzles{dots}", True, C_STATUS_DIM)
-        self.screen.blit(msg, msg.get_rect(center=(cx, cy + 10)))
-
-        sub = self._font(13).render("(only on first launch — results are cached)", True, (150, 160, 180))
-        self.screen.blit(sub, sub.get_rect(center=(cx, cy + 38)))
-
     # Drawing — menu
     # ------------------------------------------------------------------
 
@@ -1255,6 +1055,23 @@ class FieldGame:
     # ------------------------------------------------------------------
     # Drawing — game
     # ------------------------------------------------------------------
+
+    def _status_line(self, g: Grid) -> tuple[str, tuple[int, int, int]]:
+        """Status text for the board, recomputed only when the board changes."""
+        key = tuple(cell.color for row in g.cells for cell in row)
+        if self._status_cache is not None and self._status_cache[0] == key:
+            return self._status_cache[1]
+        problems = g.validate()
+        if problems:
+            result = (problems[0], C_STATUS_ERR)
+        else:
+            blank = sum(
+                1 for row in g.cells for cell in row
+                if cell.color in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE)
+            )
+            result = (f"{blank} cell{'s' if blank != 1 else ''} left to paint", C_STATUS_DIM)
+        self._status_cache = (key, result)
+        return result
 
     def _draw_game(self) -> None:
         g = self.grid
@@ -1366,24 +1183,10 @@ class FieldGame:
         # ---- Status bar ----
         bar_y = oy + g.size * px + 8
         if self.state == "won":
-            msg   = "Puzzle solved!  Click or press any key to return to menu."
+            msg   = "Solved!  R or Reset: play again  •  any other key or click: menu"
             color = C_STATUS_OK
         else:
-            errors = g.validate()
-            if not errors:
-                blank = sum(
-                    1 for r in range(g.size) for c in range(g.size)
-                    if g.cells[r][c].color in (EMPTY, TENTATIVE_GREEN, TENTATIVE_BLUE)
-                )
-                if blank:
-                    msg   = f"{blank} cell{'s' if blank != 1 else ''} remaining — no violations"
-                    color = C_STATUS_DIM
-                else:
-                    msg   = "All cells painted — no violations"
-                    color = C_STATUS_OK
-            else:
-                msg   = errors[0]
-                color = C_STATUS_ERR
+            msg, color = self._status_line(g)
 
         st = f_status.render(msg, True, color)
         self.screen.blit(st, (PADDING, bar_y))

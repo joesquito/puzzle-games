@@ -11,9 +11,9 @@ pip install -r requirements.txt
 python game.py
 ```
 
-On first launch the game generates its puzzles, which can take a moment (a
-loading state is shown). They are cached in `puzzle_cache.json` next to
-`game.py`, so later launches start quickly.
+The puzzles ship in `puzzles.json`. Every one of them can be solved by
+reasoning alone (no guessing), which also means each has exactly one
+solution. To build a fresh set, run `python generate_puzzles.py`.
 
 ## Playing
 
@@ -43,6 +43,7 @@ steel blue.
 | **Commit**           | Keep your bookmark-mode paints (asks to confirm)    |
 | **Reset**            | Clear the whole board and undo history (asks to confirm) |
 | `Esc`                | Save and return to the menu (or cancel a dialog)    |
+| `R` or **Reset**     | On a solved puzzle: play it again                    |
 
 ### Bookmark mode
 
@@ -60,8 +61,8 @@ Bookmark mode and normal mode keep separate undo histories.
 ### Progress
 
 Your board for each puzzle is saved automatically when you leave it, and
-completed puzzles are marked in the menu. Progress is stored in
-`save_data.json` next to `game.py`.
+completed puzzles are marked in the menu (the mark stays if you replay one).
+Progress is stored in `save_data.json` next to `game.py`.
 
 ## Project Structure
 
@@ -69,9 +70,12 @@ completed puzzles are marked in the menu. Progress is stored in
 field-game/
 ├── INSTRUCTIONS.md    # Rules and tips
 ├── README.md          # This file
-├── game.py            # Game, puzzle generator and entry point
-├── game_debug.py      # Instrumented wrapper that logs clicks to debug_log.txt
-└── requirements.txt   # pygame
+├── game.py              # The game and entry point
+├── game_debug.py        # Instrumented wrapper that logs clicks to debug_log.txt
+├── generate_puzzles.py  # Rebuilds puzzles.json
+├── puzzlegen.py         # Puzzle generator and deduction-only solver
+├── puzzles.json         # The shipped puzzle bank
+└── requirements.txt     # pygame-ce
 ```
 
 `game_debug.py` was written to track down a first-click bug. Run it with
