@@ -214,7 +214,35 @@ def random_coloring(n: int, rng: random.Random, max_sz: int) -> list[list[int]]:
             grid[r][c] = color
             mine.add((r, c))
             frontier.extend(x for x in _adj4(n, r, c) if x in remaining)
+    _absorb_singletons(grid, n)
     return grid
+
+
+def _absorb_singletons(grid: list[list[int]], n: int) -> None:
+    """Fold 1-cell fields into their neighbour where that is clean.
+
+    A 1-cell field is surrounded by the other colour.  If all of those
+    neighbours belong to one field, flipping the cell's colour just adds it
+    to that field; nothing else merges.
+    """
+    changed = True
+    while changed:
+        changed = False
+        owner = {}
+        for i, (_, cells) in enumerate(_components(grid, n)):
+            for x in cells:
+                owner[x] = i
+        sizes: dict[int, int] = {}
+        for i in owner.values():
+            sizes[i] = sizes.get(i, 0) + 1
+        for (r, c), i in owner.items():
+            if sizes[i] != 1:
+                continue
+            around = {owner[x] for x in _adj4(n, r, c)}
+            if len(around) == 1:
+                grid[r][c] = _OTHER[grid[r][c]]
+                changed = True
+                break
 
 
 def _fields(grid: list[list[int]], n: int) -> list[list[tuple[int, int]]]:
@@ -222,13 +250,19 @@ def _fields(grid: list[list[int]], n: int) -> list[list[tuple[int, int]]]:
 
 
 def generate(n: int, rng: random.Random, *, max_blob: int, max_field: int,
-             min_fields: int, placements: int = 12,
+             min_fields: int, max_singles: int = 99, placements: int = 12,
              attempts: int = 2000) -> Optional[tuple[Clues, int]]:
-    """Return (clues, passes) for a puzzle that ``deduce`` solves, or None."""
+    """Return (clues, passes) for a puzzle that ``deduce`` solves, or None.
+
+    *max_singles* caps how many 1-cell fields a board may have: a "1" clue
+    gives itself away, so too many of them make a puzzle feel thin.
+    """
     for _ in range(attempts):
         grid = random_coloring(n, rng, max_blob)
         fields = _fields(grid, n)
         if len(fields) < min_fields or max(map(len, fields)) > max_field:
+            continue
+        if sum(len(f) == 1 for f in fields) > max_singles:
             continue
         # The same colouring can be easy or impossible depending on where the
         # clue numbers sit, so try a few placements before giving up on it.

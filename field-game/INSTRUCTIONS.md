@@ -72,7 +72,9 @@ The puzzle is solved when:
 | Medium | 7 × 7 | 10 |
 | Large | 10 × 10 | 10 |
 
-Within each size, puzzles run roughly from easier to harder. Every puzzle
+Within each size, puzzles run from easier to harder, and each button in the
+menu says easy, medium or hard (4, 3 and 3 puzzles). Harder puzzles need a
+longer chain of steps, where each step depends on the one before. Every puzzle
 can be solved by reasoning alone, with no guessing, so each has exactly one
 solution. Every field shows its number; there are no hidden (`?`) fields.
 

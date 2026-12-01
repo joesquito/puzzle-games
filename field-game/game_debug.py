@@ -6,7 +6,6 @@ Log:   debug_log.txt  (also printed to console)
 
 What it captures:
   • Every MOUSEBUTTONDOWN event: when, where, which game state was active
-  • Every _resize() call
   • Every _start_game() call
   • Exactly what _game_click() does with each click:
       - computed (row, col) from pixel coords
@@ -124,19 +123,6 @@ class DebugFieldGame(FieldGame):
             self._frame += 1
 
     # ------------------------------------------------------------------
-    # Instrumented _resize
-    # ------------------------------------------------------------------
-
-    def _resize(self, w: int, h: int) -> None:
-        log(f"  _resize({w}, {h})  [frame={self._frame}  state={self.state!r}]")
-        super()._resize(w, h)
-        # pump() moves OS-level events into the pygame queue; peek() checks
-        # without draining so the events still reach _game_click normally.
-        pygame.event.pump()
-        pending = pygame.event.peek(pygame.MOUSEBUTTONDOWN)
-        log(f"  _resize done — MOUSEBUTTONDOWN pending in queue after pump(): {pending}")
-
-    # ------------------------------------------------------------------
     # Instrumented _start_game
     # ------------------------------------------------------------------
 
@@ -150,7 +136,6 @@ class DebugFieldGame(FieldGame):
     # ------------------------------------------------------------------
 
     def _game_click(self, pos) -> None:
-        from game import HEADER_H, TOOLBAR_H, PADDING
 
         # Replicate the toolbar-button check so we can log it before super()
         undo_rect     = pygame.Rect(PADDING, HEADER_H + 5, 90, 30)

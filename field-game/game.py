@@ -150,6 +150,18 @@ def _read_json(path: Path) -> dict:
         return {}
 
 
+def _pack(snap: list[list[int]]) -> str:
+    """Board snapshot -> compact string, one digit per cell (colours are 0-4)."""
+    return "".join(str(v) for row in snap for v in row)
+
+
+def _unpack(snap, n: int) -> list[list[int]]:
+    """Inverse of _pack; also accepts the older nested-list format."""
+    if isinstance(snap, list):
+        return snap
+    return [[int(snap[r * n + c]) for c in range(n)] for r in range(n)]
+
+
 def _write_json(path: Path, data: dict) -> None:
     """Write atomically: a crash mid-write leaves the old file intact."""
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name, suffix=".tmp")
@@ -214,14 +226,18 @@ def blit_icon_label(surface, font, rect, text: str, color,
 PUZZLE_FILE = Path(__file__).with_name("puzzles.json")
 
 
-def _load_puzzles() -> tuple[int, dict[int, list]]:
-    """Return (bank_version, {n: [clue dict, ...]}) from puzzles.json."""
+def _load_puzzles() -> tuple[int, dict[int, list], dict[int, list[str]]]:
+    """Return (bank_version, {n: [clue dict, ...]}, {n: [difficulty, ...]})."""
     raw = json.loads(PUZZLE_FILE.read_text())
-    puzzles = {
-        int(n): [{(r, c): (size, color) for r, c, size, color in p} for p in plist]
-        for n, plist in raw["puzzles"].items()
-    }
-    return raw["version"], puzzles
+    puzzles, difficulty = {}, {}
+    for n_str, plist in raw["puzzles"].items():
+        n = int(n_str)
+        puzzles[n] = [
+            {(r, c): (size, color) for r, c, size, color in p["clues"]}
+            for p in plist
+        ]
+        difficulty[n] = [p["difficulty"] for p in plist]
+    return raw["version"], puzzles, difficulty
 
 
 # ---------------------------------------------------------------------------
@@ -455,7 +471,7 @@ class FieldGame:
 
         self.state: str = "menu"         # "menu" | "playing" | "won"
 
-        self.bank_version, self.puzzles = _load_puzzles()
+        self.bank_version, self.puzzles, self.difficulty = _load_puzzles()
         self._fonts: dict[tuple[int, bool], pygame.font.Font] = {}
         self.grid: Optional[Grid] = None
         self._grid_key: Optional[str] = None   # save key of the open puzzle
@@ -557,8 +573,11 @@ class FieldGame:
             "solved": solved,
             # Kept after "Play again" so the menu tick survives a replay.
             "ever_solved": solved or saves.get(key, {}).get("ever_solved", False),
-            "undo_stack": self.undo_stack,
-            "bookmark_state": self.bookmark_state,
+            # Board snapshots are stored as digit strings ("0120..."), about
+            # a third of the size of nested JSON lists.
+            "undo_stack": [_pack(snap) for snap in self.undo_stack],
+            "bookmark_state": (_pack(self.bookmark_state)
+                               if self.bookmark_state is not None else None),
             "bookmark_undo_stack": [list(e) for e in self.bookmark_undo_stack],
         }
         saves[key] = entry
@@ -585,8 +604,10 @@ class FieldGame:
                 if not cell.locked and r < len(colors) and c < len(colors[r]):
                     cell.color = colors[r][c]
 
-        self.undo_stack = entry.get("undo_stack", [])
-        self.bookmark_state = entry.get("bookmark_state")
+        n = self.grid.size
+        self.undo_stack = [_unpack(snap, n) for snap in entry.get("undo_stack", [])]
+        bm = entry.get("bookmark_state")
+        self.bookmark_state = _unpack(bm, n) if bm is not None else None
         self.bookmark_undo_stack = [
             tuple(e) for e in entry.get("bookmark_undo_stack", [])
         ]
@@ -605,24 +626,29 @@ class FieldGame:
     # ------------------------------------------------------------------
 
     def run(self) -> None:
+        # Nothing on screen animates, so only redraw after an event (a click,
+        # key, mouse move, resize, or the window being uncovered).  Idle, the
+        # game sleeps instead of drawing the same frame 60 times a second.
+        redraw = True
         while True:
-            mouse_pos = pygame.mouse.get_pos()
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self._save_state()
                     pygame.quit()
                     sys.exit()
                 self._handle_event(event)
+                redraw = True
 
-            self._update_hover(mouse_pos)
-            self.screen.fill(C_BG)
-
-            if self.state == "menu":
-                self._draw_menu(mouse_pos)
-            else:
-                self._draw_game()
-
-            pygame.display.flip()
+            if redraw:
+                mouse_pos = pygame.mouse.get_pos()
+                self._update_hover(mouse_pos)
+                self.screen.fill(C_BG)
+                if self.state == "menu":
+                    self._draw_menu(mouse_pos)
+                else:
+                    self._draw_game()
+                pygame.display.flip()
+                redraw = False
             self.clock.tick(60)
 
     # ------------------------------------------------------------------
@@ -630,9 +656,9 @@ class FieldGame:
     # ------------------------------------------------------------------
 
     def _handle_event(self, event: pygame.event.Event) -> None:
-        # User-initiated window resize (dragging the window edge).
-        # We handle this ourselves because _resize() is now a no-op for
-        # state transitions, but we still want manual resizes to work.
+        # User-initiated window resize (dragging the window edge).  The
+        # window is never recreated on state changes (that ate the first
+        # click on some window managers); layout adapts to its size instead.
         if event.type == pygame.VIDEORESIZE:
             self.screen = pygame.display.set_mode(
                 (event.w, event.h), pygame.RESIZABLE
@@ -656,7 +682,6 @@ class FieldGame:
                         self._save_state()
                         self._solved_cache = self._load_all_saves()
                         self.state = "menu"
-                        self._resize(620, 520)
                 elif event.key == pygame.K_u:
                     self.undo()
                 elif event.key == pygame.K_b:
@@ -678,7 +703,6 @@ class FieldGame:
                 self._save_state()
                 self._solved_cache = self._load_all_saves()
                 self.state = "menu"
-                self._resize(620, 520)
 
     def _update_hover(self, pos: tuple[int, int]) -> None:
         if self.state == "playing":
@@ -690,69 +714,49 @@ class FieldGame:
             return
         if self.state != "menu":
             return
-        w, h = self.screen.get_size()
-        cx = w // 2
-        btn_w, btn_h, gap = 120, 46, 12
-
-        sizes = list(SIZES.keys())
-        tw = len(sizes) * btn_w + (len(sizes) - 1) * gap
-        sx = cx - tw // 2
-        mid = h // 2 - 40
-        sy = mid - 80
-        self._hover_size = None
-        for i, s in enumerate(sizes):
-            r = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
-            if r.collidepoint(pos):
-                self._hover_size = s
-
-        # Puzzle number buttons — two rows of 5
-        pw, ph, pg = 52, 40, 8
-        ptw = 5 * pw + 4 * pg
-        psx = cx - ptw // 2
-        psy = sy + btn_h + 56
-        self._hover_puzzle = None
-        for i in range(10):
-            row_i, col_i = divmod(i, 5)
-            pr = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
-            if pr.collidepoint(pos):
-                self._hover_puzzle = i
-
-        play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
-        self._hover_play = play_rect.collidepoint(pos)
+        layout = self._menu_layout()
+        self._hover_size = next(
+            (name for name, r in layout["sizes"].items() if r.collidepoint(pos)), None)
+        self._hover_puzzle = next(
+            (i for i, r in enumerate(layout["puzzles"]) if r.collidepoint(pos)), None)
+        self._hover_play = layout["play"].collidepoint(pos)
 
     # ------------------------------------------------------------------
     # Menu
     # ------------------------------------------------------------------
 
-    def _menu_click(self, pos: tuple[int, int]) -> None:
+    def _menu_layout(self) -> dict:
+        """Button rectangles for the menu, shared by drawing, hover and clicks."""
         w, h = self.screen.get_size()
         cx = w // 2
+        mid = h // 2 - 40   # content sits slightly above dead centre
         btn_w, btn_h, gap = 120, 46, 12
-
         sizes = list(SIZES.keys())
-        tw = len(sizes) * btn_w + (len(sizes) - 1) * gap
-        sx = cx - tw // 2
-        mid = h // 2 - 40
+        sx = cx - (len(sizes) * btn_w + (len(sizes) - 1) * gap) // 2
         sy = mid - 80
-        for i, s in enumerate(sizes):
-            r = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
-            if r.collidepoint(pos):
-                self.sel_size = s
-
-        # Puzzle number buttons
-        n = SIZES[self.sel_size]
-        pw, ph, pg = 52, 40, 8
-        ptw = 5 * pw + 4 * pg
-        psx = cx - ptw // 2
+        pw, ph, pg = 56, 46, 8          # puzzle buttons: two rows of 5
+        psx = cx - (5 * pw + 4 * pg) // 2
         psy = sy + btn_h + 56
-        for i in range(10):
-            row_i, col_i = divmod(i, 5)
-            pr = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
-            if pr.collidepoint(pos) and i < len(self.puzzles.get(n, [])):
-                self.sel_puzzle = i
+        return {
+            "cx": cx, "mid": mid, "size_y": sy, "puzzle_y": psy,
+            "sizes": {s: pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
+                      for i, s in enumerate(sizes)},
+            "puzzles": [pygame.Rect(psx + (i % 5) * (pw + pg),
+                                    psy + (i // 5) * (ph + pg), pw, ph)
+                        for i in range(10)],
+            "play": pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52),
+        }
 
-        play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
-        if play_rect.collidepoint(pos):
+    def _menu_click(self, pos: tuple[int, int]) -> None:
+        layout = self._menu_layout()
+        for name, r in layout["sizes"].items():
+            if r.collidepoint(pos):
+                self.sel_size = name
+        available = len(self.puzzles.get(SIZES[self.sel_size], []))
+        for i, r in enumerate(layout["puzzles"]):
+            if r.collidepoint(pos) and i < available:
+                self.sel_puzzle = i
+        if layout["play"].collidepoint(pos):
             self._start_game()
 
     def _start_game(self) -> None:
@@ -770,11 +774,6 @@ class FieldGame:
         self._last_paint_cell = None
         # Restore saved progress (or solved state) if available
         self._load_state()
-        self.cell_px = max(48, min(88, 500 // n))
-        grid_px = n * self.cell_px
-        w = grid_px + PADDING * 2
-        h = grid_px + HEADER_H + TOOLBAR_H + STATUS_H + PADDING * 2
-        self._resize(w, h)
         if self.state != "won":
             self.state = "playing"
 
@@ -794,12 +793,6 @@ class FieldGame:
         ox = (w - n * px) // 2
         oy = HEADER_H + TOOLBAR_H + PADDING + max(0, (avail_h - n * px) // 2)
         return px, ox, oy
-
-    def _resize(self, w: int, h: int) -> None:
-        # Intentionally does nothing on state transitions — the window stays
-        # open and focused.  The drawing code already reads self.screen.get_size()
-        # and lays out content dynamically, so no resize is needed.
-        pass
 
     # ------------------------------------------------------------------
     # Game click
@@ -996,9 +989,8 @@ class FieldGame:
     # ------------------------------------------------------------------
 
     def _draw_menu(self, mouse_pos: tuple[int, int]) -> None:
-        w, h = self.screen.get_size()
-        cx = w // 2
-        mid = h // 2 - 40   # shift content slightly above dead centre
+        layout = self._menu_layout()
+        cx, mid = layout["cx"], layout["mid"]
 
         f_title = self._font(40, bold=True)
         f_sub   = self._font(15)
@@ -1021,19 +1013,13 @@ class FieldGame:
             (cx - 200, mid - 112), (cx + 200, mid - 112), 1,
         )
 
-        btn_w, btn_h, gap = 120, 46, 12
-
         # --- Size buttons ---
-        sizes = list(SIZES.keys())
-        tw = len(sizes) * btn_w + (len(sizes) - 1) * gap
-        sx = cx - tw // 2
-        sy = mid - 80
+        sy = layout["size_y"]
 
         lbl = f_label.render("Grid Size", True, (50, 70, 130))
         self.screen.blit(lbl, lbl.get_rect(center=(cx, sy - 22)))
 
-        for i, s in enumerate(sizes):
-            rect = pygame.Rect(sx + i * (btn_w + gap), sy, btn_w, btn_h)
+        for s, rect in layout["sizes"].items():
             has_puzzle = bool(self.puzzles.get(SIZES[s]))
             is_sel   = s == self.sel_size
             is_hover = s == self._hover_size and not is_sel
@@ -1056,18 +1042,14 @@ class FieldGame:
         # --- Puzzle number buttons (two rows of 5) ---
         n_cur = SIZES[self.sel_size]
         available = len(self.puzzles.get(n_cur, []))
-        pw, ph, pg = 52, 40, 8
-        ptw = 5 * pw + 4 * pg
-        psx = cx - ptw // 2
-        psy = sy + btn_h + 56
+        psy = layout["puzzle_y"]
 
         lbl2 = f_label.render("Puzzle", True, (50, 70, 130))
         self.screen.blit(lbl2, lbl2.get_rect(center=(cx, psy - 22)))
 
         f_check = self._font(11)
-        for i in range(10):
-            row_i, col_i = divmod(i, 5)
-            rect = pygame.Rect(psx + col_i * (pw + pg), psy + row_i * (ph + pg), pw, ph)
+        f_diff  = self._font(10)
+        for i, rect in enumerate(layout["puzzles"]):
             has_puzzle = i < available
             solved     = has_puzzle and self._is_puzzle_solved(self.sel_size, i)
             is_sel     = i == self.sel_puzzle and has_puzzle
@@ -1082,13 +1064,17 @@ class FieldGame:
                 bg, tc = (160, 160, 170), (200, 200, 210)
             pygame.draw.rect(self.screen, bg, rect, border_radius=8)
             t = f_btn.render(str(i + 1), True, tc)
-            self.screen.blit(t, t.get_rect(center=rect.center))
+            self.screen.blit(t, t.get_rect(center=(rect.centerx, rect.centery - 5)))
+            if has_puzzle:
+                level = self.difficulty[n_cur][i]
+                d = f_diff.render(level, True, tc)
+                self.screen.blit(d, d.get_rect(midbottom=(rect.centerx, rect.bottom - 3)))
             if solved:
                 check = f_check.render("\u2713", True, C_STATUS_OK if not is_sel else C_SEL_TXT)
                 self.screen.blit(check, check.get_rect(topright=(rect.right - 3, rect.top + 2)))
 
         # --- Play button ---
-        play_rect = pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52)
+        play_rect = layout["play"]
         play_bg = C_BTN_HOVER if self._hover_play else C_BTN
         pygame.draw.rect(self.screen, play_bg, play_rect, border_radius=10)
         pt = self._font(20, bold=True).render("▶   Play", True, C_BTN_TXT)
@@ -1129,7 +1115,8 @@ class FieldGame:
         # ---- Header ----
         pygame.draw.rect(self.screen, C_HEADER_BG, (0, 0, w, HEADER_H))
         ht = f_header.render(
-            f"Field Game  •  {self.sel_size.capitalize()} ({g.size}×{g.size})  •  Puzzle {self.sel_puzzle + 1}",
+            f"Field Game  •  {self.sel_size.capitalize()} ({g.size}×{g.size})"
+            f"  •  Puzzle {self.sel_puzzle + 1} ({self.difficulty[g.size][self.sel_puzzle]})",
             True, C_HEADER_TXT,
         )
         self.screen.blit(ht, ht.get_rect(midleft=(14, HEADER_H // 2)))

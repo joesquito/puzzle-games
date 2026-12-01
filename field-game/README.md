@@ -18,7 +18,8 @@ solution. To build a fresh set, run `python generate_puzzles.py`.
 ## Playing
 
 From the menu, pick a grid size and a puzzle number, then press **Play** (or
-Enter).
+Enter). Each puzzle button shows its difficulty (easy, medium or hard); within
+a size they run from easiest to hardest.
 
 | Size     | Grid    | Puzzles |
 |----------|---------|---------|
