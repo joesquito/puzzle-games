@@ -21,6 +21,7 @@ Run:
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import tempfile
@@ -162,6 +163,47 @@ def _write_json(path: Path, data: dict) -> None:
         except OSError:
             pass
         raise
+
+def draw_cycle_arrow(surface, center: tuple[int, int], radius: int,
+                     color, counterclockwise: bool = True) -> None:
+    """Draw a circular arrow icon (undo / reset) with shapes, not a font
+    glyph, so it looks the same whatever fonts the computer has."""
+    cx, cy = center
+    # A 270-degree arc with the gap at the top right; the arrowhead sits at
+    # one end of the gap.  Angles are maths-style (counter-clockwise, y up).
+    start, stop = math.radians(90), math.radians(360)
+    steps = 24
+    pts = [
+        (cx + radius * math.cos(a), cy - radius * math.sin(a))
+        for a in (start + (stop - start) * k / steps for k in range(steps + 1))
+    ]
+    pygame.draw.lines(surface, color, False, pts, 2)
+    end = stop if counterclockwise else start
+    px, py = cx + radius * math.cos(end), cy - radius * math.sin(end)
+    # Direction of travel at the tip, in screen coordinates (y down).
+    sign = 1 if counterclockwise else -1
+    tx, ty = -math.sin(end) * sign, -math.cos(end) * sign
+    nx, ny = -ty, tx
+    h = radius * 0.8          # arrowhead length
+    w = radius * 0.55         # half its width
+    pygame.draw.polygon(surface, color, [
+        (px + tx * h * 0.6, py + ty * h * 0.6),
+        (px - tx * h * 0.4 + nx * w, py - ty * h * 0.4 + ny * w),
+        (px - tx * h * 0.4 - nx * w, py - ty * h * 0.4 - ny * w),
+    ])
+
+
+def blit_icon_label(surface, font, rect, text: str, color,
+                    counterclockwise: bool) -> None:
+    """Draw a cycle-arrow icon followed by *text*, centred in *rect*."""
+    label = font.render(text, True, color)
+    r = max(5, round(label.get_height() * 0.36))
+    gap = 8
+    total = 2 * r + gap + label.get_width()
+    x = rect.centerx - total // 2
+    draw_cycle_arrow(surface, (x + r, rect.centery), r, color, counterclockwise)
+    surface.blit(label, label.get_rect(midleft=(x + 2 * r + gap, rect.centery)))
+
 
 # ---------------------------------------------------------------------------
 # Puzzle bank
@@ -1111,8 +1153,8 @@ class FieldGame:
             undo_bg = C_BTN_DISABLED
             undo_tc = C_BTN_DISABLED_TXT
         pygame.draw.rect(self.screen, undo_bg, undo_rect, border_radius=6)
-        ut = self._font(14).render("⟲  Undo", True, undo_tc)
-        self.screen.blit(ut, ut.get_rect(center=undo_rect.center))
+        blit_icon_label(self.screen, self._font(14), undo_rect, "Undo", undo_tc,
+                        counterclockwise=True)
 
         # Bookmark button
         bookmark_active = self.bookmark_state is not None
@@ -1144,8 +1186,8 @@ class FieldGame:
         # Reset button — always active
         rs_bg = C_BTN_HOVER if self._hover_reset else C_BTN
         pygame.draw.rect(self.screen, rs_bg, reset_rect, border_radius=6)
-        rt = self._font(14).render("\u21ba  Reset", True, C_BTN_TXT)
-        self.screen.blit(rt, rt.get_rect(center=reset_rect.center))
+        blit_icon_label(self.screen, self._font(14), reset_rect, "Reset", C_BTN_TXT,
+                        counterclockwise=True)
 
         # ---- Grid ----
         in_bookmark = self.bookmark_state is not None

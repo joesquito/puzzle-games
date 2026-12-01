@@ -10,11 +10,17 @@ fields touch each other (except diagonally).
 
 ## Controls
 
-| Action        | Result                    |
-|---------------|---------------------------|
-| Tap once      | Paint the cell **Green**  |
-| Tap twice     | Paint the cell **Blue**   |
-| Tap a third time | Clear the cell (unpainted) |
+| Action | Result |
+|--------|--------|
+| Click a cell once | Paint it **Green** (drawn as salmon) |
+| Click it again | Paint it **Blue** |
+| Click a third time | Clear it |
+| `U` or **Undo** | Undo the last paint |
+| `B` or **Bookmark** | Try out a guess from a restore point (see the README) |
+| `Esc` | Save and go back to the menu |
+
+Cells that show a number are part of the puzzle: their colour is fixed and
+clicking them does nothing.
 
 ---
 
@@ -57,40 +63,22 @@ The puzzle is solved when:
 
 ---
 
-## Mystery Fields
 
-Some cells are marked with **?** instead of a number. This means the size of that field
-is unknown — you must deduce it through logic.
+## Puzzles
 
-- The field still follows all the same rules.
-- It will contain **at least 1 cell**.
-- Use surrounding clues and the adjacency constraint to narrow down its size.
+| Size | Grid | Puzzles |
+|------|------|---------|
+| Small | 5 × 5 | 10 |
+| Medium | 7 × 7 | 10 |
+| Large | 10 × 10 | 10 |
 
----
-
-## Game Options
-
-### Grid Size
-
-| Option   | Grid Dimensions |
-|----------|-----------------|
-| `small`  | 5 × 5           |
-| `medium` | 7 × 7           |
-| `large`  | 10 × 10         |
-
-The code selects exact puzzle layouts within these ranges.
-
-### Difficulty
-
-| Option   | Description                                                        |
-|----------|--------------------------------------------------------------------|
-| `easy`   | All fields are numbered. Dense clues leave little ambiguity.       |
-| `medium` | ~30% of fields are mystery (`?`). Requires moderate deduction.     |
-| `hard`   | ~60% of fields are mystery (`?`). Sparse clues, heavy deduction.   |
+Within each size, puzzles run roughly from easier to harder. Every puzzle
+can be solved by reasoning alone, with no guessing, so each has exactly one
+solution. Every field shows its number; there are no hidden (`?`) fields.
 
 ---
 
-## Example (5 × 5, Easy)
+## Example (5 × 5)
 
 ```
 [ ][ ][ ][4][ ]
@@ -100,8 +88,8 @@ The code selects exact puzzle layouts within these ranges.
 [ ][ ][ ][ ][ ]
 ```
 
-- The `4` in row 0, col 3 means its Green/Blue field spans 4 connected cells.
-- The `5` in row 1, col 2 belongs to a different field of exactly 5 cells.
+- The `4` in row 1, column 4 means its Green/Blue field spans 4 connected cells.
+- The `5` in row 2, column 3 belongs to a different field of exactly 5 cells.
 - Same-colored fields built from those clues cannot be orthogonally adjacent.
 
 ---
@@ -110,6 +98,8 @@ The code selects exact puzzle layouts within these ranges.
 
 1. Start with the **largest numbered fields** — they constrain the grid the most.
 2. Use the **adjacency rule** to block off impossible colors near existing fields.
-3. Mystery `?` fields are bounded by their neighbors — count what's left after all
-   numbered fields are placed.
+3. A cell too far from every number of one colour can't be that colour: it
+   could never join a field of that colour without making it too big.
 4. Every cell must be colored; there are no "empty" cells in a solved puzzle.
+5. The status bar only reports certain mistakes — a field that is already
+   too big, holds two numbers, or is walled off at the wrong size.

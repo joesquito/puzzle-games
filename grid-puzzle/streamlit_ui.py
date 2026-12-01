@@ -48,7 +48,7 @@ def _sidebar_login() -> bool:
                 ":lock: The passphrase is **never stored** — only a derived key "
                 "is saved. If you forget it your progress cannot be recovered."
             )
-            if st.button("Start", use_container_width=True):
+            if st.button("Start", width="stretch"):
                 username = username.strip()
                 if username:
                     _do_login(username, passphrase=passphrase)
@@ -57,7 +57,7 @@ def _sidebar_login() -> bool:
                     st.warning("Please enter a username.")
             st.markdown("---")
             st.caption("You can also play as a guest (progress not saved).")
-            if st.button("Play as guest", use_container_width=True):
+            if st.button("Play as guest", width="stretch"):
                 _do_login("guest", guest=True)
                 st.rerun()
             return False
@@ -73,7 +73,7 @@ def _sidebar_login() -> bool:
         n_solved = len(session.get("solved", []))
         st.caption(f"Puzzles solved: {n_solved}")
 
-        if st.button("Change user", use_container_width=True):
+        if st.button("Change user", width="stretch"):
             for k in ("username", "store_session", "store_key", "is_guest",
                       "has_passphrase"):
                 st.session_state.pop(k, None)
@@ -97,6 +97,15 @@ def _do_login(username: str, *, passphrase: str = "", guest: bool = False) -> No
     st.session_state["store_session"]  = session
     st.session_state["is_guest"]       = guest
     st.session_state["has_passphrase"] = bool(passphrase and not guest)
+
+    # Reopen where this player left off.  The size and difficulty radios
+    # haven't been drawn yet in this run, so their values can be set here.
+    size, index, diff = store.load_last_puzzle(session)
+    if size not in (6, 8):
+        size, index, diff = 6, 0, None
+    st.session_state["size_radio"] = f"{size}×{size}"
+    st.session_state["diff_radio"] = diff.capitalize() if diff else "Any"
+    st.session_state["restore_index"] = index
 
 
 def _forget_board() -> None:
@@ -290,11 +299,11 @@ def main() -> None:
     col_size, col_diff = st.columns([1, 2])
     with col_size:
         size_choice = st.radio("Size", ["6×6", "8×8"], horizontal=True,
-                               label_visibility="collapsed")
+                               label_visibility="collapsed", key="size_radio")
     with col_diff:
         diff_choice = st.radio(
             "Difficulty", ["Any", "Easy", "Medium", "Hard"],
-            horizontal=True, label_visibility="collapsed",
+            horizontal=True, label_visibility="collapsed", key="diff_radio",
         )
 
     chosen_size = 6 if size_choice == "6×6" else 8
@@ -305,13 +314,16 @@ def main() -> None:
     if not filtered:
         filtered = list_puzzles(chosen_size)  # fallback: ignore filter
 
-    # Detect size or difficulty change → reinitialise at puzzle 0
+    # Detect size or difficulty change → reinitialise at puzzle 0 (or, right
+    # after login, at the puzzle the player was last on)
     prev_size   = st.session_state.get("board_size")
     prev_filter = st.session_state.get("diff_filter")
     if prev_size != chosen_size or prev_filter != diff_filter:
+        restore = st.session_state.pop("restore_index", None)
+        pos = filtered.index(restore) if restore in filtered else 0
         st.session_state["diff_filter"]  = diff_filter
-        st.session_state["filtered_pos"] = 0
-        init_state(chosen_size, filtered[0])
+        st.session_state["filtered_pos"] = pos
+        init_state(chosen_size, filtered[pos])
 
     filtered_pos = st.session_state.get("filtered_pos", 0)
     filtered_pos = max(0, min(filtered_pos, len(filtered) - 1))
@@ -320,7 +332,10 @@ def main() -> None:
     # Save navigation position to store
     session = st.session_state.get("store_session")
     if session is not None:
+        before = session.get("last_puzzle")
         store.save_last_puzzle(session, chosen_size, puzzle_index, diff_filter)
+        if session["last_puzzle"] != before:
+            _persist()   # remember it even if no cell is clicked
 
     # ── Puzzle navigation row ─────────────────────────────────────────────
     from puzzle.puzzle_catalog import CATALOG  # noqa: PLC0415
@@ -334,7 +349,7 @@ def main() -> None:
 
     nav_prev, nav_label, nav_next, nav_reset = st.columns([1, 3, 1, 1])
     with nav_prev:
-        if st.button("← Prev", use_container_width=True,
+        if st.button("← Prev", width="stretch",
                      disabled=filtered_pos == 0):
             filtered_pos -= 1
             st.session_state["filtered_pos"] = filtered_pos
@@ -349,14 +364,14 @@ def main() -> None:
             unsafe_allow_html=True,
         )
     with nav_next:
-        if st.button("Next →", use_container_width=True,
+        if st.button("Next →", width="stretch",
                      disabled=filtered_pos == len(filtered) - 1):
             filtered_pos += 1
             st.session_state["filtered_pos"] = filtered_pos
             init_state(chosen_size, filtered[filtered_pos])
             st.rerun()
     with nav_reset:
-        if st.button("↺ Reset", use_container_width=True):
+        if st.button("Reset", icon=":material/restart_alt:", width="stretch"):
             init_state(chosen_size, puzzle_index, restore=False)
             st.rerun()
 

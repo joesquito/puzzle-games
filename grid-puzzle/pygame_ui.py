@@ -9,6 +9,7 @@ Controls:
   6 / 8           – switch to 6×6 / 8×8 board (resets to puzzle 1)
   Escape          – quit
 """
+import math
 import sys
 import pygame
 from puzzle.models import CellState, GameState
@@ -63,11 +64,53 @@ BTN_BORDER       = (175, 175, 170)
 DIFF_FILTERS = [None, "easy", "medium", "hard"]   # None = Any
 
 
+def draw_cycle_arrow(surface, center: tuple[int, int], radius: int,
+                     color, counterclockwise: bool = True) -> None:
+    """Draw a circular arrow icon (undo / reset) with shapes, not a font
+    glyph, so it looks the same whatever fonts the computer has."""
+    cx, cy = center
+    # A 270-degree arc with the gap at the top right; the arrowhead sits at
+    # one end of the gap.  Angles are maths-style (counter-clockwise, y up).
+    start, stop = math.radians(90), math.radians(360)
+    steps = 24
+    pts = [
+        (cx + radius * math.cos(a), cy - radius * math.sin(a))
+        for a in (start + (stop - start) * k / steps for k in range(steps + 1))
+    ]
+    pygame.draw.lines(surface, color, False, pts, 2)
+    end = stop if counterclockwise else start
+    px, py = cx + radius * math.cos(end), cy - radius * math.sin(end)
+    # Direction of travel at the tip, in screen coordinates (y down).
+    sign = 1 if counterclockwise else -1
+    tx, ty = -math.sin(end) * sign, -math.cos(end) * sign
+    nx, ny = -ty, tx
+    h = radius * 0.8          # arrowhead length
+    w = radius * 0.55         # half its width
+    pygame.draw.polygon(surface, color, [
+        (px + tx * h * 0.6, py + ty * h * 0.6),
+        (px - tx * h * 0.4 + nx * w, py - ty * h * 0.4 + ny * w),
+        (px - tx * h * 0.4 - nx * w, py - ty * h * 0.4 - ny * w),
+    ])
+
+
+def blit_icon_label(surface, font, rect, text: str, color,
+                    counterclockwise: bool) -> None:
+    """Draw a cycle-arrow icon followed by *text*, centred in *rect*."""
+    label = font.render(text, True, color)
+    r = max(5, round(label.get_height() * 0.36))
+    gap = 8
+    total = 2 * r + gap + label.get_width()
+    x = rect.centerx - total // 2
+    draw_cycle_arrow(surface, (x + r, rect.centery), r, color, counterclockwise)
+    surface.blit(label, label.get_rect(midleft=(x + 2 * r + gap, rect.centery)))
+
+
 # ---------------------------------------------------------------------------
 # Button widget
 # ---------------------------------------------------------------------------
 
-def _draw_btn(screen, font, rect, label, *, active=False, disabled=False):
+def _draw_btn(screen, font, rect, label, *, active=False, disabled=False,
+              icon=False):
     if disabled:
         bg, fg, border = BTN_DISABLED_BG, BTN_DISABLED_TEXT, BTN_BORDER
     elif active:
@@ -76,8 +119,11 @@ def _draw_btn(screen, font, rect, label, *, active=False, disabled=False):
         bg, fg, border = BTN_BG, BTN_TEXT_COL, BTN_BORDER
     pygame.draw.rect(screen, bg, rect, border_radius=5)
     pygame.draw.rect(screen, border, rect, 1, border_radius=5)
-    surf = font.render(label, True, fg)
-    screen.blit(surf, surf.get_rect(center=rect.center))
+    if icon:
+        blit_icon_label(screen, font, rect, label, fg, counterclockwise=True)
+    else:
+        surf = font.render(label, True, fg)
+        screen.blit(surf, surf.get_rect(center=rect.center))
     return rect
 
 
@@ -134,7 +180,7 @@ def draw_controls(screen, small_font, grid_x, ctrl_w,
         active=(diff_filter == "hard"),
         disabled=("hard" not in avail_diffs))
 
-    # ── Row 2: ← Prev | centred label | Next → | ↺ Reset ─────────────────
+    # ── Row 2: ← Prev | centred label | Next → | Reset ─────────────────
     y2 = CTRL_ROW2_Y
     nw = 76   # nav button width
     rw = 76   # reset button width
@@ -146,7 +192,7 @@ def draw_controls(screen, small_font, grid_x, ctrl_w,
         pygame.Rect(grid_x + ctrl_w - rw - GAP - nw, y2, nw, BTN_H), "Next →",
         disabled=(filtered_pos == total - 1))
     rects["btn_reset"] = _draw_btn(screen, small_font,
-        pygame.Rect(grid_x + ctrl_w - rw, y2, rw, BTN_H), "↺ Reset")
+        pygame.Rect(grid_x + ctrl_w - rw, y2, rw, BTN_H), "Reset", icon=True)
 
     # Centre label between Prev and Next
     prev_right = grid_x + nw + GAP
@@ -276,13 +322,15 @@ def draw_board(screen, game, font, small_font, tiny_font):
         cx      = rect.centerx
         target  = board.col_targets[c]
         running = game.running_sum_col(c)
+        # Target on top, running sum stacked under it (side by side, the two
+        # numbers read as one: "26" next to "13" looked like "2613").
         t_surf  = small_font.render(str(target), True, TARGET_COLOR)
-        screen.blit(t_surf, t_surf.get_rect(midbottom=(cx - 5, MARGIN_TOP - 6)))
+        screen.blit(t_surf, t_surf.get_rect(midbottom=(cx, MARGIN_TOP - 20)))
         if running > 0:
             color  = SUM_OK_COLOR if running == target else (
                 SUM_OVER_COLOR if running > target else SUM_PENDING_COLOR)
             r_surf = tiny_font.render(str(running), True, color)
-            screen.blit(r_surf, r_surf.get_rect(midbottom=(cx + 10, MARGIN_TOP - 6)))
+            screen.blit(r_surf, r_surf.get_rect(midbottom=(cx, MARGIN_TOP - 4)))
 
     # Hint bar — two compact lines, left-aligned so they never clip the right edge
     grid_bot = MARGIN_TOP + size * CELL_SIZE
@@ -307,7 +355,7 @@ def draw_win_overlay(screen, game, font):
     cy = MARGIN_TOP  + h // 2
     msg = font.render("Puzzle Solved!", True, (255, 255, 255))
     screen.blit(msg, msg.get_rect(center=(cx, cy)))
-    sub = font.render(f"Moves: {game.move_count}   Next → or ↺ Reset", True, (220, 255, 220))
+    sub = font.render(f"Moves: {game.move_count}   Next → or Reset", True, (220, 255, 220))
     screen.blit(sub, sub.get_rect(center=(cx, cy + 40)))
 
 
