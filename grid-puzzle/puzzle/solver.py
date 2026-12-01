@@ -14,7 +14,7 @@ Logic used:
 from __future__ import annotations
 import copy
 from itertools import combinations
-from .models import Board, Cell, CellState, GameState, Region
+from .models import Board, Cell, CellState, GameState
 
 
 # ---------------------------------------------------------------------------
@@ -200,10 +200,6 @@ def validate_board(board: Board) -> dict:
     # If unique, verify it matches the is_solution flags
     solution_matches = False
     if num == 1:
-        solved_board = copy.deepcopy(board)
-        _propagate_to_fixed_point(solved_board)
-        _count_solutions(solved_board, limit=1)  # fills in the solution
-        # Re-solve to get the actual solution
         b2 = copy.deepcopy(board)
         _solve_unique(b2)
         solution_matches = all(

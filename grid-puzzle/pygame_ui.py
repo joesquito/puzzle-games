@@ -405,7 +405,14 @@ def main() -> None:
                 g.move_count = moves
         return g, diff, was_solved
 
-    def _save_current(g: GameState, solved: bool) -> None:
+    # Saving rewrites the whole save file, so clicks only mark the session
+    # as changed; it is written at most every SAVE_DELAY_MS while playing,
+    # and always when leaving a puzzle, solving one, or quitting.
+    SAVE_DELAY_MS = 2000
+    dirty_since: int | None = None
+
+    def _record(g: GameState, solved: bool) -> None:
+        """Update the in-memory session for the current puzzle."""
         idx = all_indices[filtered_pos]
         if solved:
             store.mark_solved(session, current_size, idx,
@@ -414,14 +421,22 @@ def main() -> None:
             store.save_progress(session, current_size, idx,
                                 g.export_states(), g.move_count)
         store.save_last_puzzle(session, current_size, idx, diff_filter)
+
+    def _flush() -> None:
+        nonlocal dirty_since
         store.save_session(store.PYGAME_KEY, session)
+        dirty_since = None
+
+    def _save_current(g: GameState, solved: bool) -> None:
+        _record(g, solved)
+        _flush()
 
     def _clear_and_reset(g: GameState) -> None:
         """Wipe saved state for the current puzzle and reset the board."""
         idx = all_indices[filtered_pos]
         store.clear_puzzle(session, current_size, idx)
         store.save_last_puzzle(session, current_size, idx, diff_filter)
-        store.save_session(store.PYGAME_KEY, session)
+        _flush()
         g.reset()
 
     game, current_diff, won = _load_puzzle()
@@ -442,138 +457,115 @@ def main() -> None:
     ctrl_rects: dict = {}
     avail_diffs: set = _avail_diffs(current_size)
 
+    def quit_game() -> None:
+        _save_current(game, won)
+        pygame.quit()
+        sys.exit()
+
+    def switch_size(size: int) -> None:
+        nonlocal current_size, avail_diffs, diff_filter, game, current_diff, won, screen
+        _save_current(game, won)
+        current_size = size
+        avail_diffs = _avail_diffs(current_size)
+        if diff_filter not in avail_diffs:
+            diff_filter = None
+        _rebuild_list()
+        game, current_diff, won = _load_puzzle()
+        screen = make_window()
+
+    def set_filter(new_filter) -> None:
+        nonlocal diff_filter, game, current_diff, won
+        _save_current(game, won)
+        diff_filter = new_filter
+        _rebuild_list()
+        game, current_diff, won = _load_puzzle()
+
+    def step(delta: int) -> None:
+        nonlocal filtered_pos, game, current_diff, won
+        new_pos = filtered_pos + delta
+        if 0 <= new_pos < len(all_indices):
+            _save_current(game, won)
+            filtered_pos = new_pos
+            game, current_diff, won = _load_puzzle()
+
+    def reset() -> None:
+        nonlocal won
+        _clear_and_reset(game)
+        won = False
+
+    def cycle_filter() -> None:
+        valid = [f for f in DIFF_FILTERS if f is None or f in avail_diffs]
+        cur = valid.index(diff_filter) if diff_filter in valid else 0
+        set_filter(valid[(cur + 1) % len(valid)])
+
+    key_actions = {
+        pygame.K_ESCAPE:       quit_game,
+        pygame.K_r:            reset,
+        pygame.K_6:            lambda: switch_size(6),
+        pygame.K_KP6:          lambda: switch_size(6),
+        pygame.K_8:            lambda: switch_size(8),
+        pygame.K_KP8:          lambda: switch_size(8),
+        pygame.K_d:            cycle_filter,
+        pygame.K_LEFTBRACKET:  lambda: step(-1),
+        pygame.K_RIGHTBRACKET: lambda: step(+1),
+    }
+    button_actions = {
+        "btn_6":      lambda: switch_size(6),
+        "btn_8":      lambda: switch_size(8),
+        "btn_any":    lambda: set_filter(None),
+        "btn_easy":   lambda: set_filter("easy"),
+        "btn_medium": lambda: set_filter("medium"),
+        "btn_hard":   lambda: set_filter("hard"),
+        "btn_prev":   lambda: step(-1),
+        "btn_next":   lambda: step(+1),
+        "btn_reset":  reset,
+    }
+    filter_of = {"btn_easy": "easy", "btn_medium": "medium", "btn_hard": "hard"}
+
+    # Nothing animates, so redraw only after an event; idle, the loop sleeps.
+    redraw = True
     while True:
-        grid_w = game.board.size * CELL_SIZE
-
         for event in pygame.event.get():
+            redraw = True
             if event.type == pygame.QUIT:
-                pygame.quit(); sys.exit()
+                quit_game()
 
-            # ── Keyboard shortcuts ────────────────────────────────────────
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
-                    pygame.quit(); sys.exit()
-                elif event.key == pygame.K_r:
-                    _clear_and_reset(game); won = False
-                elif event.key == pygame.K_6:
-                    _save_current(game, won)
-                    current_size = 6
-                    avail_diffs = _avail_diffs(current_size)
-                    if diff_filter not in avail_diffs:
-                        diff_filter = None
-                    _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-                    screen = make_window()
-                elif event.key == pygame.K_8:
-                    _save_current(game, won)
-                    current_size = 8
-                    avail_diffs = _avail_diffs(current_size)
-                    if diff_filter not in avail_diffs:
-                        diff_filter = None
-                    _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-                    screen = make_window()
-                elif event.key == pygame.K_d:
-                    _save_current(game, won)
-                    valid_filters = [f for f in DIFF_FILTERS
-                                     if f is None or f in avail_diffs]
-                    cur_idx = valid_filters.index(diff_filter) \
-                        if diff_filter in valid_filters else 0
-                    diff_filter = valid_filters[(cur_idx + 1) % len(valid_filters)]
-                    _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-                elif event.key == pygame.K_LEFTBRACKET and filtered_pos > 0:
-                    _save_current(game, won)
-                    filtered_pos -= 1
-                    game, current_diff, won = _load_puzzle()
-                elif event.key == pygame.K_RIGHTBRACKET \
-                        and filtered_pos < len(all_indices) - 1:
-                    _save_current(game, won)
-                    filtered_pos += 1
-                    game, current_diff, won = _load_puzzle()
+            elif event.type == pygame.KEYDOWN and event.key in key_actions:
+                key_actions[event.key]()
 
-            # ── Mouse clicks ──────────────────────────────────────────────
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                p = event.pos
-                R = pygame.Rect(0, 0, 0, 0)   # sentinel for missing keys
-
-                if ctrl_rects.get("btn_6", R).collidepoint(p):
-                    _save_current(game, won)
-                    current_size = 6
-                    avail_diffs = _avail_diffs(current_size)
-                    if diff_filter not in avail_diffs:
-                        diff_filter = None
-                    _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-                    screen = make_window()
-
-                elif ctrl_rects.get("btn_8", R).collidepoint(p):
-                    _save_current(game, won)
-                    current_size = 8
-                    avail_diffs = _avail_diffs(current_size)
-                    if diff_filter not in avail_diffs:
-                        diff_filter = None
-                    _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-                    screen = make_window()
-
-                elif ctrl_rects.get("btn_any", R).collidepoint(p):
-                    _save_current(game, won)
-                    diff_filter = None; _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-
-                elif ctrl_rects.get("btn_easy", R).collidepoint(p) \
-                        and "easy" in avail_diffs:
-                    _save_current(game, won)
-                    diff_filter = "easy"; _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-
-                elif ctrl_rects.get("btn_medium", R).collidepoint(p) \
-                        and "medium" in avail_diffs:
-                    _save_current(game, won)
-                    diff_filter = "medium"; _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-
-                elif ctrl_rects.get("btn_hard", R).collidepoint(p) \
-                        and "hard" in avail_diffs:
-                    _save_current(game, won)
-                    diff_filter = "hard"; _rebuild_list()
-                    game, current_diff, won = _load_puzzle()
-
-                elif ctrl_rects.get("btn_prev", R).collidepoint(p) \
-                        and filtered_pos > 0:
-                    _save_current(game, won)
-                    filtered_pos -= 1
-                    game, current_diff, won = _load_puzzle()
-
-                elif ctrl_rects.get("btn_next", R).collidepoint(p) \
-                        and filtered_pos < len(all_indices) - 1:
-                    _save_current(game, won)
-                    filtered_pos += 1
-                    game, current_diff, won = _load_puzzle()
-
-                elif ctrl_rects.get("btn_reset", R).collidepoint(p):
-                    _clear_and_reset(game); won = False
-
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                hit = next((name for name, r in ctrl_rects.items()
+                            if r.collidepoint(event.pos)), None)
+                if hit is not None:
+                    # Difficulty buttons with no puzzles are drawn disabled.
+                    if hit not in filter_of or filter_of[hit] in avail_diffs:
+                        button_actions[hit]()
                 elif not won:
-                    rc = get_cell_from_pos(p, game.board.size)
+                    rc = get_cell_from_pos(event.pos, game.board.size)
                     if rc:
                         game.cycle_cell(*rc)
-                        if game.is_solved():
-                            won = True
-                        _save_current(game, won)
+                        won = game.is_solved()
+                        _record(game, won)
+                        if won:
+                            _flush()
+                        elif dirty_since is None:
+                            dirty_since = pygame.time.get_ticks()
 
-        draw_board(screen, game, font, small_font, tiny_font)
-        ctrl_rects = draw_controls(
-            screen, small_font, MARGIN_LEFT, grid_w + PAD_RIGHT - 10,
-            current_size, diff_filter, filtered_pos, len(all_indices), current_diff,
-            avail_diffs, solved=won)
-        if won:
-            draw_win_overlay(screen, game, font)
+        if dirty_since is not None and pygame.time.get_ticks() - dirty_since >= SAVE_DELAY_MS:
+            _flush()
 
-        pygame.display.flip()
+        if redraw:
+            grid_w = game.board.size * CELL_SIZE
+            draw_board(screen, game, font, small_font, tiny_font)
+            ctrl_rects = draw_controls(
+                screen, small_font, MARGIN_LEFT, grid_w + PAD_RIGHT - 10,
+                current_size, diff_filter, filtered_pos, len(all_indices),
+                current_diff, avail_diffs, solved=won)
+            if won:
+                draw_win_overlay(screen, game, font)
+            pygame.display.flip()
+            redraw = False
         clock.tick(60)
-
 
 if __name__ == "__main__":
     main()
