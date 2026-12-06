@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Puzzle Games</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+/* VOICE everyday: a pocket puzzle book you play on the bus
+   IDEA each game is its own printed page: a board, its clues, a pencil
+   PICTURE the live board, drawn large, top of the first screen
+   COLOUR white ground, near-black ink; salmon + steel blue (Field); cobalt (Grid)
+   TYPE Rubik for everything, bold numbers
+   LAYOUT one column: title bar, board, status, buttons; menu is a grid of puzzle tiles */
+:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--green:#fa8072;--blue:#4682b4;--tgreen:#fcc0b8;--tblue:#a9c6df;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#ff6b6b;--under:#9aa0ff;--accent:#7fb2ff}}
+:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#ff6b6b;--under:#9aa0ff;--accent:#7fb2ff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:600px;margin:0 auto;padding-block:max(12px,env(safe-area-inset-top,0px)) 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}
+h2{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
+h3{font-size:15px;margin:18px 0 8px;font-weight:500;color:var(--dim)}
+.seg{display:inline-flex;background:var(--panel);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:8px 14px;border-radius:9px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.tile{position:relative;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 4px 6px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-height:58px;touch-action:manipulation}
+.tile b{font-size:19px;line-height:1.1}
+.tile small{font-size:12px;color:var(--dim)}
+.tile.done{border-color:var(--ok)}
+.tile.done::after{content:"✓";position:absolute;top:3px;right:6px;font-size:13px;color:var(--ok);font-weight:700}
+.tile.going::after{content:"";position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.tile:active{transform:scale(.96)}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:500}
+details p,details li{color:var(--dim);font-size:15px}
+.bar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.bar .back{border:0;background:var(--panel);color:var(--ink);font:inherit;width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer;flex:none}
+.bar .ttl{flex:1}
+.bar .ttl small{display:block;color:var(--dim);font-size:13px}
+.status{min-height:44px;margin:10px 0 8px;font-size:15px;color:var(--dim)}
+.status.err{color:var(--bad)}
+.status.win{color:var(--ok);font-weight:700;font-size:18px}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tools.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:500;font-size:15px;min-height:46px;border-radius:12px;cursor:pointer;touch-action:manipulation}
+.btn.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:active:not(:disabled){transform:scale(.97)}
+/* Field board */
+.fboard{container-type:inline-size;display:grid;gap:2px;background:var(--line);padding:2px;border-radius:10px;width:100%;aspect-ratio:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.fc{border:0;padding:0;margin:0;background:var(--bg);color:#fff;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:3px;position:relative}
+.fc.c1{background:var(--green)}
+.fc.c2{background:var(--blue)}
+.fc.c3{background:var(--tgreen)}
+.fc.c4{background:var(--tblue)}
+.fc.lock{cursor:default}
+.fc .n{display:flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;border-radius:50%;border:2px solid transparent}
+.fc.sat .n{border-color:#fff}
+.bm .fc.lock .n{opacity:.55}
+.fboard.won .fc{cursor:default}
+/* Grid board */
+.gboard{container-type:inline-size;display:grid;width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.gh{display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;line-height:1.05}
+.gh small{font-weight:500}
+.gh.row{align-items:flex-end;padding-right:8%}
+.gc{position:relative;border:0;margin:0;padding:0;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:inset 0 0 0 .5px var(--line)}
+.gc.s1{background:var(--elim);color:var(--dim)}
+.gc.s1::after{content:"";position:absolute;inset:18%;background:linear-gradient(to bottom right,transparent calc(50% - 1px),var(--dim) calc(50% - 1px),var(--dim) calc(50% + 1px),transparent calc(50% + 1px))}
+.gc.s2{background:var(--circ);color:var(--cobalt)}
+.gc.s2::before{content:"";position:absolute;inset:9%;border:2.5px solid var(--cobalt);border-radius:50%}
+.gc .rl{position:absolute;top:3%;left:6%;font-size:.42em;font-weight:700;color:var(--dim);line-height:1}
+.gc .rl.ok{color:var(--ok)}
+.gc .rl.over{color:var(--bad)}
+.gboard.won .gc{cursor:default}
+.ok{color:var(--ok)}.over{color:var(--bad)}.under{color:var(--under)}
+/* Confirm sheet */
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:10}
+.sheet{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px;width:100%;max-width:420px}
+.sheet p{margin:0 0 14px}
+.sheet .tools{grid-template-columns:1fr 1fr}
+@media (min-width:640px){.veil{align-items:center}}
+@media (prefers-reduced-motion:reduce){.tile:active,.btn:active{transform:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Puzzle Games</h1>
+    <div class="seg" id="gameTabs">
+      <button data-game="field">Field</button>
+      <button data-game="grid">Grid</button>
+    </div>
+  </div>
+  <div id="app"><p>Loading puzzles…</p></div>
+</div>
+<div id="veil" class="veil" hidden>
+  <div class="sheet" role="dialog" aria-modal="true">
+    <p id="veilText"></p>
+    <div class="tools"><button class="btn" id="veilNo">Cancel</button><button class="btn main" id="veilYes">Yes</button></div>
+  </div>
+</div>
+<script src="puzzle-data.js"></script>
+<script>
+{
+const DATA = window.PUZZLE_DATA;
+const app = document.getElementById('app');
+const MAX_UNDO = 200;
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+// ---------- storage (per-browser; the page works without it) ----------
+const store = {
+  get(k) { try { const v = localStorage.getItem('pg:' + k); return v ? JSON.parse(v) : null; } catch { return null; } },
+  set(k, v) { try { localStorage.setItem('pg:' + k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem('pg:' + k); } catch {} },
+};
+
+// ---------- confirm sheet (the page can't use confirm()) ----------
+const veil = document.getElementById('veil');
+let veilAction = null;
+function ask(text, yesLabel, action) {
+  document.getElementById('veilText').textContent = text;
+  document.getElementById('veilYes').textContent = yesLabel;
+  veilAction = action; veil.hidden = false;
+}
+document.getElementById('veilNo').onclick = () => { veil.hidden = true; veilAction = null; };
+document.getElementById('veilYes').onclick = () => { veil.hidden = true; const a = veilAction; veilAction = null; if (a) a(); };
+
+// ---------- routing ----------
+let route = { game: 'field', view: 'menu', size: { field: '5', grid: '6' }, idx: 0 };
+function go(r) {
+  Object.assign(route, r);
+  store.set('route', route);
+  render();
+  window.scrollTo(0, 0);
+}
+document.getElementById('gameTabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  go({ game: b.dataset.game, view: 'menu' });
+};
+function render() {
+  for (const b of document.querySelectorAll('#gameTabs button')) b.setAttribute('aria-pressed', b.dataset.game === route.game);
+  if (route.game === 'field') route.view === 'play' ? Field.play() : Field.menu();
+  else route.view === 'play' ? Grid.play() : Grid.menu();
+}
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+function sizeTabs(sizes, current) {
+  return `<div class="seg" id="sizeTabs">${sizes.map(n =>
+    `<button data-size="${n}" aria-pressed="${n === current}">${n} × ${n}</button>`).join('')}</div>`;
+}
+function bindSizeTabs(game) {
+  document.getElementById('sizeTabs').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    route.size[game] = b.dataset.size; go({});
+  };
+}
+function bindTiles() {
+  app.querySelectorAll('.tile').forEach(t => t.onclick = () => go({ view: 'play', idx: +t.dataset.idx }));
+}
+
+// =====================================================================
+// Field game
+// =====================================================================
+const EMPTY = 0, GREEN = 1, BLUE = 2, TGREEN = 3, TBLUE = 4;
+const UNPAINTED = new Set([EMPTY, TGREEN, TBLUE]);
+const BM_CYCLE = { 0: TGREEN, 3: TBLUE, 4: EMPTY, 1: TGREEN, 2: TGREEN };
+const SOLID = { 0: 0, 1: 1, 2: 2, 3: 1, 4: 2 };
+
+const Field = (() => {
+  let g = null;   // the open puzzle
+
+  const key = (n, i) => `field:v${DATA.field.version}:${n}:${i}`;
+  const puzzles = n => DATA.field.sizes[n];
+
+  function open(n, i) {
+    const p = puzzles(n)[i], size = +n;
+    const clue = new Map(p.clues.map(([r, c, s, col]) => [r * size + c, { s, col }]));
+    const saved = store.get(key(n, i)) || {};
+    let b = saved.b && saved.b.length === size * size ? saved.b.split('').map(Number) : null;
+    if (!b) { b = Array(size * size).fill(EMPTY); for (const [k, v] of clue) b[k] = v.col; }
+    g = { n, i, size, clue, b, undo: saved.undo || [], bm: saved.bm || null, bmUndo: saved.bmUndo || [],
+          ever: !!saved.ever, last: -1 };
+    g.won = isSolved();
+  }
+  function save() {
+    store.set(key(g.n, g.i), { b: g.b.join(''), undo: g.undo, bm: g.bm, bmUndo: g.bmUndo, ever: g.ever });
+  }
+  const pack = () => g.b.join('');
+  const unpack = s => { for (let k = 0; k < g.b.length; k++) if (!g.clue.has(k)) g.b[k] = +s[k]; };
+  const nbrs = k => {
+    const n = g.size, r = Math.floor(k / n), c = k % n, out = [];
+    if (r > 0) out.push(k - n); if (r < n - 1) out.push(k + n);
+    if (c > 0) out.push(k - 1); if (c < n - 1) out.push(k + 1);
+    return out;
+  };
+  // Connected blocks of one colour; colOf maps a cell to the colour used for joining.
+  function fields(colOf) {
+    const seen = new Uint8Array(g.b.length), out = [];
+    for (let k = 0; k < g.b.length; k++) {
+      const col = colOf(k);
+      if (seen[k] || col === EMPTY) continue;
+      const cells = [k]; seen[k] = 1;
+      for (let j = 0; j < cells.length; j++)
+        for (const m of nbrs(cells[j])) if (!seen[m] && colOf(m) === col) { seen[m] = 1; cells.push(m); }
+      out.push(cells);
+    }
+    return out;
+  }
+  const at = k => `(row ${Math.floor(k / g.size) + 1}, column ${k % g.size + 1})`;
+
+  // Only rule breaks that are already certain; an unfinished field is fine.
+  function validate() {
+    const problems = [];
+    for (const cells of fields(k => UNPAINTED.has(g.b[k]) ? EMPTY : g.b[k])) {
+      const clued = cells.filter(k => g.clue.has(k));
+      const closed = !cells.some(k => nbrs(k).some(m => UNPAINTED.has(g.b[m])));
+      const where = clued.length ? clued[0] : Math.min(...cells);
+      if (clued.length > 1) {
+        problems.push(`One field holds two numbers (${clued.map(k => g.clue.get(k).s).join(' and ')}) ${at(where)}`);
+        continue;
+      }
+      const need = clued.length ? g.clue.get(clued[0]).s : null;
+      if (need !== null && cells.length > need) problems.push(`The ${need} field is too big: ${cells.length} cells ${at(where)}`);
+      else if (closed && need === null) problems.push(`A field with no number is walled off ${at(where)}`);
+      else if (closed && cells.length !== need) problems.push(`The ${need} field is walled off at ${cells.length} cells ${at(where)}`);
+    }
+    return problems;
+  }
+  const isSolved = () => !g.b.some(v => UNPAINTED.has(v)) && validate().length === 0;
+  function satisfied() {
+    const sat = new Set();
+    const colOf = g.bm ? (k => SOLID[g.b[k]]) : (k => UNPAINTED.has(g.b[k]) ? EMPTY : g.b[k]);
+    for (const cells of fields(colOf))
+      for (const k of cells) if (g.clue.has(k) && g.clue.get(k).s === cells.length) sat.add(k);
+    return sat;
+  }
+
+  function tap(k) {
+    if (g.won || g.clue.has(k)) return;
+    if (!g.bm) { g.undo.push(pack()); if (g.undo.length > MAX_UNDO) g.undo.shift(); }
+    else { g.bmUndo.push([k, g.b[k]]); if (g.bmUndo.length > MAX_UNDO) g.bmUndo.shift(); }
+    g.b[k] = g.bm ? BM_CYCLE[g.b[k]] : (g.b[k] + 1) % 3;
+    const same = g.last === k; g.last = k;
+    // Tapping one cell round to where it started leaves no undo steps behind.
+    if (same && !g.bm) {
+      const cur = pack();
+      for (let j = g.undo.length - 2; j >= 0; j--) if (g.undo[j] === cur) { g.undo.length = j; break; }
+    } else if (same && g.bm) {
+      const first = g.bmUndo.find(e => e[0] === k);
+      if (first && first[1] === g.b[k]) g.bmUndo = g.bmUndo.filter(e => e[0] !== k);
+    }
+    checkWin(); save(); draw();
+  }
+  function checkWin() { if (isSolved()) { g.won = true; g.ever = true; } }
+  function undo() {
+    g.last = -1;
+    if (g.bm) { const e = g.bmUndo.pop(); if (e) g.b[e[0]] = e[1]; }
+    else { const s = g.undo.pop(); if (s) unpack(s); }
+    save(); draw();
+  }
+  function bookmark() {
+    g.last = -1;
+    if (!g.bm) { g.bm = pack(); g.bmUndo = []; }
+    else { unpack(g.bm); g.bm = null; g.bmUndo = []; }     // Restore
+    save(); draw();
+  }
+  function commit() {
+    g.undo.push(g.bm); if (g.undo.length > MAX_UNDO) g.undo.shift();
+    g.b = g.b.map(v => v === TGREEN ? GREEN : v === TBLUE ? BLUE : v);
+    g.bm = null; g.bmUndo = []; g.last = -1;
+    checkWin(); save(); draw();
+  }
+  function reset() {
+    for (let k = 0; k < g.b.length; k++) if (!g.clue.has(k)) g.b[k] = EMPTY;
+    g.undo = []; g.bm = null; g.bmUndo = []; g.last = -1; g.won = false;
+    save(); draw();
+  }
+
+  function draw() {
+    const sat = satisfied(), n = g.size;
+    const board = document.getElementById('fboard');
+    board.className = 'fboard' + (g.bm ? ' bm' : '') + (g.won ? ' won' : '');
+    board.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
+    board.style.fontSize = (50 / n) + 'cqw';
+    board.innerHTML = g.b.map((v, k) => {
+      const cl = g.clue.get(k);
+      const cls = `fc c${v}${cl ? ' lock' : ''}${sat.has(k) ? ' sat' : ''}`;
+      const label = `Row ${Math.floor(k / n) + 1}, column ${k % n + 1}${cl ? ', clue ' + cl.s : ''}`;
+      return `<button class="${cls}" data-k="${k}" aria-label="${label}">${cl ? `<span class="n">${cl.s}</span>` : ''}</button>`;
+    }).join('');
+    const st = document.getElementById('fstatus');
+    if (g.won) { st.className = 'status win'; st.textContent = 'Solved!'; }
+    else {
+      const p = validate();
+      if (p.length) { st.className = 'status err'; st.textContent = p[0]; }
+      else {
+        const left = g.b.filter(v => UNPAINTED.has(v)).length;
+        st.className = 'status';
+        st.textContent = (g.bm ? 'Bookmark mode: new paint is tentative. ' : '') +
+          `${left} cell${left === 1 ? '' : 's'} left to paint`;
+      }
+    }
+    const tools = document.getElementById('ftools');
+    if (g.won) {
+      const next = g.i + 1 < puzzles(g.n).length;
+      tools.className = 'tools three';
+      tools.innerHTML = `<button class="btn" data-a="replay">Play again</button>
+        <button class="btn" data-a="menu">All puzzles</button>
+        <button class="btn main" data-a="next" ${next ? '' : 'disabled'}>Next</button>`;
+    } else {
+      tools.className = 'tools';
+      tools.innerHTML = `<button class="btn" data-a="undo" ${(g.bm ? g.bmUndo : g.undo).length ? '' : 'disabled'}>Undo</button>
+        <button class="btn ${g.bm ? 'on' : ''}" data-a="bookmark">${g.bm ? 'Restore' : 'Bookmark'}</button>
+        <button class="btn" data-a="commit" ${g.bm ? '' : 'disabled'}>Commit</button>
+        <button class="btn" data-a="reset">Reset</button>`;
+    }
+  }
+
+  function play() {
+    const n = route.size.field, list = puzzles(n);
+    if (!list || !list[route.idx]) return go({ view: 'menu' });
+    open(n, route.idx);
+    app.innerHTML = `<div class="bar"><button class="back" aria-label="All puzzles">‹</button>
+      <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div></div>
+      <div id="fboard" class="fboard"></div>
+      <div id="fstatus" class="status" aria-live="polite"></div>
+      <div id="ftools" class="tools"></div>`;
+    app.querySelector('.back').onclick = () => go({ view: 'menu' });
+    document.getElementById('fboard').onclick = e => { const c = e.target.closest('.fc'); if (c) tap(+c.dataset.k); };
+    document.getElementById('ftools').onclick = e => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (a === 'undo') undo();
+      else if (a === 'bookmark') bookmark();
+      else if (a === 'commit') ask('Keep your tentative paint? You can undo the whole bookmark session in one step afterwards.', 'Commit', commit);
+      else if (a === 'reset') ask('Clear the whole board and its undo history?', 'Reset', reset);
+      else if (a === 'replay') reset();
+      else if (a === 'menu') go({ view: 'menu' });
+      else if (a === 'next') go({ idx: g.i + 1 });
+    };
+    draw();
+  }
+
+  function menu() {
+    const n = route.size.field, list = puzzles(n);
+    app.innerHTML = `${sizeTabs(Object.keys(DATA.field.sizes), n)}
+      <h3>Pick a puzzle. They run from easiest to hardest.</h3>
+      <div class="tiles">${list.map((p, i) => {
+        const s = store.get(key(n, i));
+        const going = s && !s.ever && s.undo && s.undo.length;
+        return `<button class="tile${s && s.ever ? ' done' : going ? ' going' : ''}" data-idx="${i}">
+          <b>${i + 1}</b><small>${esc(p.d)}</small></button>`;
+      }).join('')}</div>
+      <details><summary>How to play</summary>
+        <p>Paint every cell salmon or blue. Each connected patch of one colour is a field.</p>
+        <ul><li>Every field holds exactly one number.</li>
+        <li>That number is the field's size in cells.</li>
+        <li>The numbered cells are already painted and can't change.</li></ul>
+        <p>Tap a cell to cycle it: empty, salmon, blue, empty. A number gets a white ring when its field is the right size.</p>
+        <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
+        <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
+        <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>
+      </details>`;
+    bindSizeTabs('field'); bindTiles();
+  }
+  return { play, menu };
+})();
+
+// =====================================================================
+// Grid puzzle
+// =====================================================================
+const Grid = (() => {
+  let g = null;
+  const key = (n, i) => `grid:v${DATA.grid.version}:${n}:${i}`;
+  const puzzles = n => DATA.grid.sizes[n];
+
+  function open(n, i) {
+    const p = puzzles(n)[i], size = +n;
+    const region = Array(size * size), label = new Map();
+    p.regions.forEach((reg, ri) => {
+      let first = Infinity;
+      for (const [r, c] of reg.cells) { region[r * size + c] = ri; first = Math.min(first, r * size + c); }
+      label.set(first, ri);
+    });
+    const saved = store.get(key(n, i)) || {};
+    const s = saved.s && saved.s.length === size * size ? saved.s.split('').map(Number) : Array(size * size).fill(0);
+    g = { n, i, size, p, region, label, s, undo: saved.undo || [], ever: !!saved.ever };
+    g.won = solved();
+  }
+  const save = () => store.set(key(g.n, g.i), { s: g.s.join(''), undo: g.undo, ever: g.ever });
+  const val = k => g.p.values[Math.floor(k / g.size)][k % g.size];
+  function sums() {
+    const n = g.size, rows = Array(n).fill(0), cols = Array(n).fill(0), regs = Array(g.p.regions.length).fill(0);
+    g.s.forEach((st, k) => { if (st === 2) { const v = val(k); rows[Math.floor(k / n)] += v; cols[k % n] += v; regs[g.region[k]] += v; } });
+    return { rows, cols, regs };
+  }
+  function solved() {
+    const t = sums();
+    return t.rows.every((v, i) => v === g.p.rows[i]) && t.cols.every((v, i) => v === g.p.cols[i]) &&
+      t.regs.every((v, i) => v === g.p.regions[i].target);
+  }
+  const tone = (s, t) => s === t ? 'ok' : s > t ? 'over' : 'under';
+
+  function tap(k) {
+    if (g.won) return;
+    g.undo.push(k); if (g.undo.length > MAX_UNDO) g.undo.shift();
+    g.s[k] = (g.s[k] + 1) % 3;
+    if (solved()) { g.won = true; g.ever = true; }
+    save(); draw();
+  }
+  function undo() {   // one tap back = two more steps round the cycle
+    const k = g.undo.pop(); if (k === undefined) return;
+    g.s[k] = (g.s[k] + 2) % 3; save(); draw();
+  }
+  function reset() { g.s.fill(0); g.undo = []; g.won = false; save(); draw(); }
+
+  function draw() {
+    const n = g.size, t = sums(), board = document.getElementById('gboard');
+    board.className = 'gboard' + (g.won ? ' won' : '');
+    board.style.gridTemplateColumns = `minmax(0,1.1fr) repeat(${n},minmax(0,1fr))`;
+    board.style.fontSize = (48 / (n + 1.1)) + 'cqw';
+    const thick = '2.5px solid var(--ink)';
+    const head = (target, sum, cls) => `<div class="gh ${cls}"><span>${target}</span>` +
+      `<small class="${sum ? tone(sum, target) : ''}" style="font-size:.6em">${sum || '&nbsp;'}</small></div>`;
+    let html = '<div></div>' + g.p.cols.map((c, j) => head(c, t.cols[j], 'col')).join('');
+    for (let r = 0; r < n; r++) {
+      html += head(g.p.rows[r], t.rows[r], 'row');
+      for (let c = 0; c < n; c++) {
+        const k = r * n + c, ri = g.region[k];
+        const edge = (rr, cc) => rr < 0 || cc < 0 || rr >= n || cc >= n || g.region[rr * n + cc] !== ri;
+        const style = [edge(r - 1, c) && `border-top:${thick}`, edge(r + 1, c) && `border-bottom:${thick}`,
+          edge(r, c - 1) && `border-left:${thick}`, edge(r, c + 1) && `border-right:${thick}`].filter(Boolean).join(';');
+        const li = g.label.get(k);
+        const lab = li === undefined ? '' :
+          `<span class="rl ${t.regs[li] ? tone(t.regs[li], g.p.regions[li].target) : ''}">${g.p.regions[li].target}</span>`;
+        const word = ['', ', crossed out', ', circled'][g.s[k]];
+        html += `<button class="gc s${g.s[k]}" data-k="${k}" style="${style}" aria-label="Row ${r + 1}, column ${c + 1}, ${val(k)}${word}">${lab}<span style="position:relative">${val(k)}</span></button>`;
+      }
+    }
+    board.innerHTML = html;
+    const st = document.getElementById('gstatus');
+    if (g.won) { st.className = 'status win'; st.textContent = 'Solved!'; }
+    else {
+      const circled = g.s.filter(v => v === 2).length;
+      st.className = 'status';
+      st.textContent = `${circled} circled. Small numbers are your running sums: green is on target, red is over.`;
+    }
+    const tools = document.getElementById('gtools');
+    if (g.won) {
+      const next = g.i + 1 < puzzles(g.n).length;
+      tools.innerHTML = `<button class="btn" data-a="reset">Play again</button>
+        <button class="btn" data-a="menu">All puzzles</button>
+        <button class="btn main" data-a="next" ${next ? '' : 'disabled'}>Next</button>`;
+    } else {
+      tools.innerHTML = `<button class="btn" data-a="undo" ${g.undo.length ? '' : 'disabled'}>Undo</button>
+        <button class="btn" data-a="ask-reset">Reset</button>
+        <button class="btn" data-a="menu">All puzzles</button>`;
+    }
+  }
+
+  function play() {
+    const n = route.size.grid, list = puzzles(n);
+    if (!list || !list[route.idx]) return go({ view: 'menu' });
+    open(n, route.idx);
+    app.innerHTML = `<div class="bar"><button class="back" aria-label="All puzzles">‹</button>
+      <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div></div>
+      <div id="gboard" class="gboard"></div>
+      <div id="gstatus" class="status" aria-live="polite"></div>
+      <div id="gtools" class="tools three"></div>`;
+    app.querySelector('.back').onclick = () => go({ view: 'menu' });
+    document.getElementById('gboard').onclick = e => { const c = e.target.closest('.gc'); if (c) tap(+c.dataset.k); };
+    document.getElementById('gtools').onclick = e => {
+      const a = e.target.closest('button')?.dataset.a;
+      if (a === 'undo') undo();
+      else if (a === 'ask-reset') ask('Clear every circle and cross on this board?', 'Reset', reset);
+      else if (a === 'reset') reset();
+      else if (a === 'menu') go({ view: 'menu' });
+      else if (a === 'next') go({ idx: g.i + 1 });
+    };
+    draw();
+  }
+
+  function menu() {
+    const n = route.size.grid, list = puzzles(n);
+    const tile = i => {
+      const s = store.get(key(n, i));
+      const going = s && !s.ever && s.s && /[12]/.test(s.s);
+      return `<button class="tile${s && s.ever ? ' done' : going ? ' going' : ''}" data-idx="${i}"><b>${i + 1}</b></button>`;
+    };
+    app.innerHTML = `${sizeTabs(Object.keys(DATA.grid.sizes), n)}
+      ${['easy', 'medium', 'hard'].map(d => `<h3>${cap(d)}</h3><div class="tiles">${
+        list.map((p, i) => p.d === d ? tile(i) : '').join('')}</div>`).join('')}
+      <details><summary>How to play</summary>
+        <p>Circle some of the numbers so that:</p>
+        <ul><li>the circled numbers in each row add up to the target on its left,</li>
+        <li>each column adds up to the target above it,</li>
+        <li>and each outlined region adds up to the small number in its corner.</li></ul>
+        <p>Tap a cell to cycle it: plain, crossed out, circled. Crossing out is just a note to yourself.</p>
+        <p>Every puzzle has exactly one answer and can be solved without guessing. Progress is saved in this browser.</p>
+      </details>`;
+    bindSizeTabs('grid'); bindTiles();
+  }
+  return { play, menu };
+})();
+
+// ---------- start ----------
+function start(hot) {
+  if (!DATA) { app.innerHTML = '<p>The puzzle data (puzzle-data.js) did not load.</p>'; return; }
+  const saved = (hot && hot.route) || store.get('route');
+  if (saved && (saved.game === 'field' || saved.game === 'grid')) {
+    route.game = saved.game; route.view = saved.view === 'play' ? 'play' : 'menu';
+    route.idx = Number.isInteger(saved.idx) ? saved.idx : 0;
+    if (saved.size) {
+      if (DATA.field.sizes[saved.size.field]) route.size.field = saved.size.field;
+      if (DATA.grid.sizes[saved.size.grid]) route.size.grid = saved.size.grid;
+    }
+  }
+  render();
+}
+window.claude?.hot?.snapshot?.(() => ({ route }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
