@@ -14,9 +14,9 @@
    COLOUR white ground, near-black ink; salmon + steel blue (Field); cobalt (Grid)
    TYPE Rubik for everything, bold numbers
    LAYOUT one column: title bar, board, status, buttons; menu is a grid of puzzle tiles */
-:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--green:#fa8072;--blue:#4682b4;--tgreen:#fcc0b8;--tblue:#a9c6df;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#ff6b6b;--under:#9aa0ff;--accent:#7fb2ff}}
-:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#ff6b6b;--under:#9aa0ff;--accent:#7fb2ff}
+:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--green:#fa8072;--blue:#4682b4;--tgreen:#fcc0b8;--tblue:#a9c6df;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#ff6b6b;--under:#9aa0ff;--accent:#7fb2ff;--cell:#1b1e23;--gline:#3a4049}}
+:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#ff6b6b;--under:#9aa0ff;--accent:#7fb2ff;--cell:#1b1e23;--gline:#3a4049}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -55,32 +55,30 @@ details p,details li{color:var(--dim);font-size:15px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:active:not(:disabled){transform:scale(.97)}
 /* Field board */
-.fboard{container-type:inline-size;display:grid;gap:2px;background:var(--line);padding:2px;border-radius:10px;width:100%;aspect-ratio:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.fc{border:0;padding:0;margin:0;background:var(--bg);color:#fff;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;border-radius:3px;position:relative}
-.fc.c1{background:var(--green)}
-.fc.c2{background:var(--blue)}
-.fc.c3{background:var(--tgreen)}
-.fc.c4{background:var(--tblue)}
+/* Field board: same palette and clue fading as the desktop game */
+.fboard{container-type:inline-size;display:grid;gap:1px;background:#646e78;border:1px solid #646e78;width:100%;aspect-ratio:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.fc{border:0;padding:0;margin:0;background:var(--cell);color:#232d3c;font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:background-color .12s}
+.fc.c1{background:#fa8072}
+.fc.c2{background:#4682b4}
+.fc.c3{background:#fca499}
+.fc.c4{background:#7daacd}
 .fc.lock{cursor:default}
-.fc .n{display:flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;border-radius:50%;border:2px solid transparent}
-.fc.sat .n{border-color:#fff}
-.bm .fc.lock .n{opacity:.55}
+.fc.lock::after{content:"";position:absolute;inset:3px;border:2px solid #646e78;pointer-events:none}
+.fc .n{transition:color .15s}
+.fc.c1.sat .n{color:#a45f5c}
+.fc.c2.sat .n{color:#386084}
+.bm .fc.c1 .n{color:#8f5757}
+.bm .fc.c2 .n{color:#355878}
+.bm .fc.c1.sat .n{color:#cf6f67}
+.bm .fc.c2.sat .n{color:#3f719c}
 .fboard.won .fc{cursor:default}
-/* Grid board */
-.gboard{container-type:inline-size;display:grid;width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.gh{display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;line-height:1.05}
-.gh small{font-weight:500}
-.gh.row{align-items:flex-end;padding-right:8%}
-.gc{position:relative;border:0;margin:0;padding:0;background:var(--bg);color:var(--ink);font:inherit;font-weight:700;aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:inset 0 0 0 .5px var(--line)}
-.gc.s1{background:var(--elim);color:var(--dim)}
-.gc.s1::after{content:"";position:absolute;inset:18%;background:linear-gradient(to bottom right,transparent calc(50% - 1px),var(--dim) calc(50% - 1px),var(--dim) calc(50% + 1px),transparent calc(50% + 1px))}
-.gc.s2{background:var(--circ);color:var(--cobalt)}
-.gc.s2::before{content:"";position:absolute;inset:9%;border:2.5px solid var(--cobalt);border-radius:50%}
-.gc .rl{position:absolute;top:3%;left:6%;font-size:.42em;font-weight:700;color:var(--dim);line-height:1}
-.gc .rl.ok{color:var(--ok)}
-.gc .rl.over{color:var(--bad)}
-.gboard.won .gc{cursor:default}
-.ok{color:var(--ok)}.over{color:var(--bad)}.under{color:var(--under)}
+/* Grid board: one SVG drawn at real pixel size */
+.gwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.gwrap svg{display:block;width:100%;cursor:pointer}
+.gwrap.won svg{cursor:default}
+.gwrap text{font-family:Rubik,system-ui,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.gwrap text.e{text-anchor:end}
+.gwrap text.tag{text-anchor:start;dominant-baseline:hanging;font-weight:500}
 /* Confirm sheet */
 .veil{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:10}
 .sheet{background:var(--bg);color:var(--ink);border-radius:16px;padding:18px;width:100%;max-width:420px}
@@ -363,7 +361,7 @@ const Field = (() => {
         <ul><li>Every field holds exactly one number.</li>
         <li>That number is the field's size in cells.</li>
         <li>The numbered cells are already painted and can't change.</li></ul>
-        <p>Tap a cell to cycle it: empty, salmon, blue, empty. A number gets a white ring when its field is the right size.</p>
+        <p>Tap a cell to cycle it: empty, salmon, blue, empty. A number fades once its field is the right size.</p>
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>
@@ -377,7 +375,7 @@ const Field = (() => {
 // Grid puzzle
 // =====================================================================
 const Grid = (() => {
-  let g = null;
+  let g = null, gridRO = null;
   const key = (n, i) => `grid:v${DATA.grid.version}:${n}:${i}`;
   const puzzles = n => DATA.grid.sizes[n];
 
@@ -422,29 +420,52 @@ const Grid = (() => {
   function reset() { g.s.fill(0); g.undo = []; g.won = false; save(); draw(); }
 
   function draw() {
-    const n = g.size, t = sums(), board = document.getElementById('gboard');
-    board.className = 'gboard' + (g.won ? ' won' : '');
-    board.style.gridTemplateColumns = `minmax(0,1.1fr) repeat(${n},minmax(0,1fr))`;
-    board.style.fontSize = (48 / (n + 1.1)) + 'cqw';
-    const thick = '2.5px solid var(--ink)';
-    const head = (target, sum, cls) => `<div class="gh ${cls}"><span>${target}</span>` +
-      `<small class="${sum ? tone(sum, target) : ''}" style="font-size:.6em">${sum || '&nbsp;'}</small></div>`;
-    let html = '<div></div>' + g.p.cols.map((c, j) => head(c, t.cols[j], 'col')).join('');
-    for (let r = 0; r < n; r++) {
-      html += head(g.p.rows[r], t.rows[r], 'row');
-      for (let c = 0; c < n; c++) {
-        const k = r * n + c, ri = g.region[k];
-        const edge = (rr, cc) => rr < 0 || cc < 0 || rr >= n || cc >= n || g.region[rr * n + cc] !== ri;
-        const style = [edge(r - 1, c) && `border-top:${thick}`, edge(r + 1, c) && `border-bottom:${thick}`,
-          edge(r, c - 1) && `border-left:${thick}`, edge(r, c + 1) && `border-right:${thick}`].filter(Boolean).join(';');
-        const li = g.label.get(k);
-        const lab = li === undefined ? '' :
-          `<span class="rl ${t.regs[li] ? tone(t.regs[li], g.p.regions[li].target) : ''}">${g.p.regions[li].target}</span>`;
-        const word = ['', ', crossed out', ', circled'][g.s[k]];
-        html += `<button class="gc s${g.s[k]}" data-k="${k}" style="${style}" aria-label="Row ${r + 1}, column ${c + 1}, ${val(k)}${word}">${lab}<span style="position:relative">${val(k)}</span></button>`;
-      }
+    const n = g.size, t = sums(), wrap = document.getElementById('gboard');
+    wrap.className = 'gwrap' + (g.won ? ' won' : '');
+    const W = Math.max(280, Math.floor(wrap.clientWidth || 340));
+    const c = Math.floor((W - 4) / (n + 1.2));        // cell size in px
+    const x0 = W - 2 - n * c, y0 = Math.round(c * 1.2), H = y0 + n * c + 2;
+    g.L = { W, c, x0, y0 };
+    const num = c * 0.44, sm = Math.max(11, c * 0.27), tag = Math.max(10, c * 0.23);
+    const thick = Math.max(2.5, c * 0.065);
+    const tone = (s, tg) => s === tg ? 'var(--ok)' : s > tg ? 'var(--bad)' : 'var(--under)';
+    const out = [];
+    // Targets: big number, running sum under it once something is circled
+    const head = (x, y, anchor, target, sum) => {
+      out.push(`<text x="${x}" y="${y - c * 0.13}" font-size="${c * 0.4}" fill="var(--ink)" class="${anchor}">${target}</text>`);
+      if (sum) out.push(`<text x="${x}" y="${y + c * 0.24}" font-size="${sm}" fill="${tone(sum, target)}" class="${anchor}">${sum}</text>`);
+    };
+    for (let j = 0; j < n; j++) head(x0 + j * c + c / 2, y0 / 2, 'm', g.p.cols[j], t.cols[j]);
+    for (let r = 0; r < n; r++) head(x0 - c * 0.18, y0 + r * c + c / 2, 'e', g.p.rows[r], t.rows[r]);
+    // Cells
+    for (let k = 0; k < n * n; k++) {
+      const r = Math.floor(k / n), col = k % n, x = x0 + col * c, y = y0 + r * c, cx = x + c / 2, cy = y + c / 2 + c * 0.04;
+      const st = g.s[k];
+      out.push(`<rect x="${x}" y="${y}" width="${c}" height="${c}" fill="${st === 1 ? 'var(--elim)' : 'var(--cell)'}"/>`);
+      if (st === 2) out.push(`<circle cx="${cx}" cy="${cy}" r="${c * 0.28}" fill="var(--circ)" stroke="var(--cobalt)" stroke-width="${Math.max(2, c * 0.05)}"/>`);
+      out.push(`<text x="${cx}" y="${cy}" font-size="${num}" fill="${st === 2 ? 'var(--cobalt)' : st === 1 ? 'var(--dim)' : 'var(--ink)'}">${val(k)}</text>`);
+      if (st === 1) out.push(`<line x1="${cx - c * 0.2}" y1="${cy + c * 0.2}" x2="${cx + c * 0.2}" y2="${cy - c * 0.2}" stroke="var(--dim)" stroke-width="${Math.max(1.5, c * 0.035)}" stroke-linecap="round"/>`);
     }
-    board.innerHTML = html;
+    // Thin cell lines, then thick region outlines on top
+    let thin = '', bold = '';
+    for (let i = 1; i < n; i++) thin += `M${x0 + i * c} ${y0}V${y0 + n * c}M${x0} ${y0 + i * c}H${x0 + n * c}`;
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
+      const ri = g.region[r * n + col], x = x0 + col * c, y = y0 + r * c;
+      const other = (rr, cc) => rr < 0 || cc < 0 || rr >= n || cc >= n || g.region[rr * n + cc] !== ri;
+      if (other(r - 1, col)) bold += `M${x} ${y}H${x + c}`;
+      if (other(r, col - 1)) bold += `M${x} ${y}V${y + c}`;
+      if (r === n - 1) bold += `M${x} ${y + c}H${x + c}`;
+      if (col === n - 1) bold += `M${x + c} ${y}V${y + c}`;
+    }
+    out.push(`<path d="${thin}" stroke="var(--gline)" stroke-width="1" fill="none"/>`);
+    out.push(`<path d="${bold}" stroke="${g.won ? 'var(--ok)' : 'var(--ink)'}" stroke-width="${thick}" stroke-linecap="square" fill="none"/>`);
+    // Region targets in the top-left corner of each region
+    for (const [k, ri] of g.label) {
+      const x = x0 + (k % n) * c + thick / 2 + c * 0.06, y = y0 + Math.floor(k / n) * c + thick / 2 + c * 0.05;
+      const sum = t.regs[ri], target = g.p.regions[ri].target;
+      out.push(`<text x="${x}" y="${y}" font-size="${tag}" class="tag" fill="${sum ? tone(sum, target) : 'var(--dim)'}">${target}</text>`);
+    }
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Puzzle board">${out.join('')}</svg>`;
     const st = document.getElementById('gstatus');
     if (g.won) { st.className = 'status win'; st.textContent = 'Solved!'; }
     else {
@@ -471,11 +492,22 @@ const Grid = (() => {
     open(n, route.idx);
     app.innerHTML = `<div class="bar"><button class="back" aria-label="All puzzles">‹</button>
       <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div></div>
-      <div id="gboard" class="gboard"></div>
+      <div id="gboard" class="gwrap"></div>
       <div id="gstatus" class="status" aria-live="polite"></div>
       <div id="gtools" class="tools three"></div>`;
     app.querySelector('.back').onclick = () => go({ view: 'menu' });
-    document.getElementById('gboard').onclick = e => { const c = e.target.closest('.gc'); if (c) tap(+c.dataset.k); };
+    const wrap = document.getElementById('gboard');
+    wrap.onclick = e => {
+      const svg = wrap.querySelector('svg'); if (!svg || !g.L) return;
+      const box = svg.getBoundingClientRect(), f = g.L.W / box.width;
+      const col = Math.floor(((e.clientX - box.left) * f - g.L.x0) / g.L.c);
+      const row = Math.floor(((e.clientY - box.top) * f - g.L.y0) / g.L.c);
+      if (row >= 0 && col >= 0 && row < g.size && col < g.size) tap(row * g.size + col);
+    };
+    if (gridRO) gridRO.disconnect();
+    let lastW = 0;
+    gridRO = new ResizeObserver(() => { const w = Math.floor(wrap.clientWidth); if (w && w !== lastW) { lastW = w; draw(); } });
+    gridRO.observe(wrap);
     document.getElementById('gtools').onclick = e => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'undo') undo();
