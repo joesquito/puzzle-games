@@ -23,9 +23,9 @@ a size they run from easiest to hardest.
 
 | Size     | Grid    | Puzzles |
 |----------|---------|---------|
-| `small`  | 5 × 5   | 10      |
-| `medium` | 7 × 7   | 10      |
-| `large`  | 10 × 10 | 10      |
+| `small`  | 5 × 5   | 20      |
+| `medium` | 7 × 7   | 20      |
+| `large`  | 10 × 10 | 20      |
 
 Pre-colored clue cells are fixed. You paint the rest.
 

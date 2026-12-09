@@ -11,12 +11,12 @@
 /* VOICE everyday: a pocket puzzle book you play on the bus
    IDEA each game is its own printed page: a board, its clues, a pencil
    PICTURE the live board, drawn large, top of the first screen
-   COLOUR white ground, near-black ink; salmon + steel blue (Field); cobalt (Grid)
+   COLOUR white ground, near-black ink; sage green + slate blue (Field); cobalt (Grid)
    TYPE Rubik for everything, bold numbers
    LAYOUT one column: title bar, board, status, buttons; menu is a grid of puzzle tiles */
-:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--green:#fa8072;--blue:#4682b4;--tgreen:#fcc0b8;--tblue:#a9c6df;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fline:#646e78;--fclue:#232d3c;--fs:#fa8072;--fb:#4682b4;--fts:#fca499;--ftb:#7daacd;--fs-sat:#a45f5c;--fb-sat:#386084;--fs-bm:#8f5757;--fb-bm:#355878;--fs-bmsat:#cf6f67;--fb-bmsat:#3f719c;--fpanel:#e8ecf1;--fempty:#ffffff;--gb:#2f3640;--t0:#ffffff;--t1:#f3efe6;--t2:#e9f0f7;--t3:#eef4ec}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fline:#2c3138;--fclue:#efe6dc;--fs:#9c5a52;--fb:#3d6488;--fts:#5c403c;--ftb:#2f455a;--fs-sat:#be928a;--fb-sat:#8598aa;--fs-bm:#c6a097;--fb-bm:#96a5b2;--fs-bmsat:#ad766e;--fb-bmsat:#617e99;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
-:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fline:#2c3138;--fclue:#efe6dc;--fs:#9c5a52;--fb:#3d6488;--fts:#5c403c;--ftb:#2f455a;--fs-sat:#be928a;--fb-sat:#8598aa;--fs-bm:#c6a097;--fb-bm:#96a5b2;--fs-bmsat:#ad766e;--fb-bmsat:#617e99;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
+:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fs:#acc9a5;--fb:#5f82a8;--fts:#d6e5d2;--ftb:#c0d0e2;--fs-clue:#23302a;--fb-clue:#f4f7fa;--fs-sat:#758c74;--fb-sat:#9bb1c9;--fs-bm:#687c68;--fb-bm:#aabcd1;--fs-bmsat:#91aa8c;--fb-bmsat:#7d99b8;--fpanel:#e6eaee;--fempty:#ffffff;--gb:#2f3640;--t0:#ffffff;--t1:#f1f3f5;--t2:#e9eff6;--t3:#edf3ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
+:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -57,7 +57,7 @@ details p,details li{color:var(--dim);font-size:15px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:active:not(:disabled){transform:scale(.97)}
 /* Field board: one SVG; each field is drawn as one joined, rounded shape */
-.fwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--fpanel);border-radius:18px;padding:6px;transition:box-shadow .3s}
+.fwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--fpanel);border-radius:12px;padding:6px;transition:box-shadow .3s}
 .fwrap.won{box-shadow:0 0 0 2px var(--ok)}
 .fwrap svg{display:block;width:100%;cursor:pointer}
 .fwrap.won svg{cursor:default}
@@ -294,7 +294,7 @@ const Field = (() => {
     const sat = satisfied(), n = g.size, wrap = document.getElementById('fboard');
     wrap.className = 'fwrap' + (g.won ? ' won' : '');
     const W = Math.max(240, Math.floor(wrap.clientWidth - 12 || 320));
-    const c = W / n, gap = Math.max(2.5, c * 0.07), h = gap / 2, rad = c * 0.2;
+    const c = W / n, gap = Math.max(2.5, c * 0.07), h = gap / 2;
     g.L = { W, c };
     const FILL = { 1: 'var(--fs)', 2: 'var(--fb)', 3: 'url(#ts)', 4: 'url(#tb)' };
     const out = [];
@@ -304,55 +304,18 @@ const Field = (() => {
       <pattern id="ts" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--fts)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fs)" opacity=".55"/></pattern>
       <pattern id="tb" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--ftb)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fb)" opacity=".55"/></pattern>
     </defs>`);
-    // A rectangle with its own radius on each corner.
-    const shape = (x1, y1, x2, y2, tl, tr, br, bl) =>
-      `M${x1 + tl} ${y1}H${x2 - tr}${tr ? `A${tr} ${tr} 0 0 1 ${x2} ${y1 + tr}` : ''}V${y2 - br}` +
-      `${br ? `A${br} ${br} 0 0 1 ${x2 - br} ${y2}` : ''}H${x1 + bl}${bl ? `A${bl} ${bl} 0 0 1 ${x1} ${y2 - bl}` : ''}` +
-      `V${y1 + tl}${tl ? `A${tl} ${tl} 0 0 1 ${x1 + tl} ${y1}` : ''}Z`;
     for (let k = 0; k < n * n; k++) {
-      const r = Math.floor(k / n), col = k % n, v = g.b[k], x = col * c, y = r * c;
-      if (v === EMPTY) {
-        out.push(`<rect x="${x + h}" y="${y + h}" width="${c - gap}" height="${c - gap}" rx="${rad * 0.8}" fill="var(--fempty)"/>`);
-        continue;
-      }
-      // Join to same-coloured neighbours so a field reads as one shape.
-      const same = (rr, cc) => rr >= 0 && cc >= 0 && rr < n && cc < n && g.b[rr * n + cc] === v;
-      const T = same(r - 1, col), B = same(r + 1, col), L = same(r, col - 1), R = same(r, col + 1);
-      const x1 = L ? x - 1 : x + h, x2 = R ? x + c + 1 : x + c - h;
-      const y1 = T ? y - 1 : y + h, y2 = B ? y + c + 1 : y + c - h;
-      out.push(`<path d="${shape(x1, y1, x2, y2, !T && !L ? rad : 0, !T && !R ? rad : 0, !B && !R ? rad : 0, !B && !L ? rad : 0)}" fill="${FILL[v]}"/>`);
+      const x = (k % n) * c, y = Math.floor(k / n) * c, v = g.b[k];
+      if (v === EMPTY)   // only unpainted cells are rounded tiles
+        out.push(`<rect x="${x + h}" y="${y + h}" width="${c - gap}" height="${c - gap}" rx="${c * 0.14}" fill="var(--fempty)"/>`);
+      else               // painted cells are plain squares that meet edge to edge
+        out.push(`<rect x="${x - 0.5}" y="${y - 0.5}" width="${c + 1}" height="${c + 1}" fill="${FILL[v]}"/>`);
     }
-    // Inside corners: where a field bends, trim the square tooth its corner cell leaves in the gap.
-    for (let r = 0; r < n - 1; r++) for (let col = 0; col < n; col++) {
-      const k = r * n + col, v = g.b[k];
-      if (v === EMPTY) continue;
-      for (const dc of [-1, 1]) {
-        const c2 = col + dc;
-        if (c2 < 0 || c2 >= n) continue;
-        if (g.b[k + dc] === v && g.b[k + n] === v && g.b[k + n + dc] !== v) {
-          const px = dc > 0 ? (col + 1) * c - h : col * c - h, py = (r + 1) * c - h;
-          out.push(`<rect x="${px}" y="${py}" width="${gap}" height="${gap}" fill="var(--fpanel)"/>`);
-        }
-      }
-    }
-    for (let r = 1; r < n; r++) for (let col = 0; col < n; col++) {
-      const k = r * n + col, v = g.b[k];
-      if (v === EMPTY) continue;
-      for (const dc of [-1, 1]) {
-        const c2 = col + dc;
-        if (c2 < 0 || c2 >= n) continue;
-        if (g.b[k + dc] === v && g.b[k - n] === v && g.b[k - n + dc] !== v) {
-          const px = dc > 0 ? (col + 1) * c - h : col * c - h, py = r * c - h;
-          out.push(`<rect x="${px}" y="${py}" width="${gap}" height="${gap}" fill="var(--fpanel)"/>`);
-        }
-      }
-    }
-    // Clue numbers: a soft disc marks them as fixed; the number fades once its field is the right size.
+    // Clue numbers fade once their field is the right size (dimmer still in bookmark mode).
     for (const [k, cl] of g.clue) {
       const cx = (k % n) * c + c / 2, cy = Math.floor(k / n) * c + c / 2, side = cl.col === GREEN ? 'fs' : 'fb';
-      const tone = g.bm ? (sat.has(k) ? `--${side}-bmsat` : `--${side}-bm`) : (sat.has(k) ? `--${side}-sat` : '--fclue');
-      out.push(`<circle cx="${cx}" cy="${cy}" r="${c * 0.34}" fill="var(--fclue)" opacity="${sat.has(k) ? 0.05 : 0.13}"/>`);
-      out.push(`<text x="${cx}" y="${cy + c * 0.02}" font-size="${c * (cl.s > 9 ? 0.4 : 0.48)}" fill="var(${tone})">${cl.s}</text>`);
+      const tone = g.bm ? (sat.has(k) ? `--${side}-bmsat` : `--${side}-bm`) : (sat.has(k) ? `--${side}-sat` : `--${side}-clue`);
+      out.push(`<text x="${cx}" y="${cy + c * 0.03}" font-size="${c * (cl.s > 9 ? 0.42 : 0.5)}" fill="var(${tone})">${cl.s}</text>`);
     }
     wrap.innerHTML = `<svg viewBox="0 0 ${W} ${W}" width="${W}" height="${W}" role="img" aria-label="Puzzle board">${out.join('')}</svg>`;
     const st = document.getElementById('fstatus');
@@ -426,11 +389,11 @@ const Field = (() => {
           <b>${i + 1}</b><small>${esc(p.d)}</small></button>`;
       }).join('')}</div>
       <details><summary>How to play</summary>
-        <p>Paint every cell salmon or blue. Each connected patch of one colour is a field.</p>
+        <p>Paint every cell green or blue. Each connected patch of one colour is a field.</p>
         <ul><li>Every field holds exactly one number.</li>
         <li>That number is the field's size in cells.</li>
         <li>The numbered cells are already painted and can't change.</li></ul>
-        <p>Tap a cell to cycle it: empty, salmon, blue, empty. A number fades once its field is the right size.</p>
+        <p>Tap a cell to cycle it: empty, green, blue, empty. A number fades once its field is the right size.</p>
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>

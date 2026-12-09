@@ -68,9 +68,9 @@ The puzzle is solved when:
 
 | Size | Grid | Puzzles |
 |------|------|---------|
-| Small | 5 × 5 | 10 |
-| Medium | 7 × 7 | 10 |
-| Large | 10 × 10 | 10 |
+| Small | 5 × 5 | 20 |
+| Medium | 7 × 7 | 20 |
+| Large | 10 × 10 | 20 |
 
 Within each size, puzzles run from easier to harder, and each button in the
 menu says easy, medium or hard (4, 3 and 3 puzzles). Harder puzzles need a

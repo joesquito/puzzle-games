@@ -16,8 +16,8 @@ from pathlib import Path
 
 import puzzlegen as pg
 
-BANK_VERSION = 4          # bump when the bank changes; saves are keyed on it
-PER_SIZE = 10             # labels below assume 10: 4 easy, 3 medium, 3 hard
+BANK_VERSION = 5          # bump when the bank changes; saves are keyed on it
+PER_SIZE = 20             # labelled 40% easy, 30% medium, 30% hard
 
 SETTINGS = {
     #  n: generator settings
@@ -46,7 +46,10 @@ def main() -> None:
             print(f"  {n}x{n}  #{len(found):2d}  passes={passes}  "
                   f"fields={len(clues)}  ({time.time() - t0:.0f}s)", flush=True)
         found.sort(key=lambda p: p[0])
-        labels = ["easy"] * 4 + ["medium"] * 3 + ["hard"] * 3
+        n_easy = round(PER_SIZE * 0.4)
+        n_hard = round(PER_SIZE * 0.3)
+        labels = (["easy"] * n_easy + ["medium"] * (PER_SIZE - n_easy - n_hard)
+                  + ["hard"] * n_hard)
         bank[str(n)] = [
             {
                 "difficulty": label,

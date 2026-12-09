@@ -734,7 +734,9 @@ class FieldGame:
         sizes = list(SIZES.keys())
         sx = cx - (len(sizes) * btn_w + (len(sizes) - 1) * gap) // 2
         sy = mid - 80
-        pw, ph, pg = 56, 46, 8          # puzzle buttons: two rows of 5
+        pw, ph, pg = 56, 46, 8          # puzzle buttons: rows of 5
+        count = max(len(v) for v in self.puzzles.values())
+        rows = -(-count // 5)
         psx = cx - (5 * pw + 4 * pg) // 2
         psy = sy + btn_h + 56
         return {
@@ -743,8 +745,8 @@ class FieldGame:
                       for i, s in enumerate(sizes)},
             "puzzles": [pygame.Rect(psx + (i % 5) * (pw + pg),
                                     psy + (i // 5) * (ph + pg), pw, ph)
-                        for i in range(10)],
-            "play": pygame.Rect(cx - 90, psy + 2 * (ph + pg) + 20, 180, 52),
+                        for i in range(count)],
+            "play": pygame.Rect(cx - 90, psy + rows * (ph + pg) + 20, 180, 52),
         }
 
     def _menu_click(self, pos: tuple[int, int]) -> None:
