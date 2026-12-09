@@ -304,12 +304,35 @@ const Field = (() => {
       <pattern id="ts" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--fts)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fs)" opacity=".55"/></pattern>
       <pattern id="tb" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--ftb)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fb)" opacity=".55"/></pattern>
     </defs>`);
+    // Painted cells join each other (green and blue alike) edge to edge; where the
+    // painted area meets white space or the board edge it is inset and rounded,
+    // matching the empty tiles.
+    const rad = c * 0.14;
+    const shape = (x1, y1, x2, y2, tl, tr, br, bl) =>
+      `M${x1 + tl} ${y1}H${x2 - tr}${tr ? `A${tr} ${tr} 0 0 1 ${x2} ${y1 + tr}` : ''}V${y2 - br}` +
+      `${br ? `A${br} ${br} 0 0 1 ${x2 - br} ${y2}` : ''}H${x1 + bl}${bl ? `A${bl} ${bl} 0 0 1 ${x1} ${y2 - bl}` : ''}` +
+      `V${y1 + tl}${tl ? `A${tl} ${tl} 0 0 1 ${x1 + tl} ${y1}` : ''}Z`;
+    const painted = (r, col) => r >= 0 && col >= 0 && r < n && col < n && g.b[r * n + col] !== EMPTY;
     for (let k = 0; k < n * n; k++) {
-      const x = (k % n) * c, y = Math.floor(k / n) * c, v = g.b[k];
-      if (v === EMPTY)   // only unpainted cells are rounded tiles
-        out.push(`<rect x="${x + h}" y="${y + h}" width="${c - gap}" height="${c - gap}" rx="${c * 0.14}" fill="var(--fempty)"/>`);
-      else               // painted cells are plain squares that meet edge to edge
-        out.push(`<rect x="${x - 0.5}" y="${y - 0.5}" width="${c + 1}" height="${c + 1}" fill="${FILL[v]}"/>`);
+      const r = Math.floor(k / n), col = k % n, x = col * c, y = r * c, v = g.b[k];
+      if (v === EMPTY) {
+        out.push(`<rect x="${x + h}" y="${y + h}" width="${c - gap}" height="${c - gap}" rx="${rad}" fill="var(--fempty)"/>`);
+        continue;
+      }
+      const T = painted(r - 1, col), B = painted(r + 1, col), L = painted(r, col - 1), R = painted(r, col + 1);
+      const x1 = L ? x - 1 : x + h, x2 = R ? x + c + 1 : x + c - h;
+      const y1 = T ? y - 1 : y + h, y2 = B ? y + c + 1 : y + c - h;
+      out.push(`<path d="${shape(x1, y1, x2, y2, !T && !L ? rad : 0, !T && !R ? rad : 0, !B && !R ? rad : 0, !B && !L ? rad : 0)}" fill="${FILL[v]}"/>`);
+    }
+    // Inside corners of the painted area: trim the square tooth a corner cell leaves in the gap.
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
+      if (!painted(r, col)) continue;
+      for (const [dr, dc] of [[-1, -1], [-1, 1], [1, -1], [1, 1]])
+        if (painted(r + dr, col) && painted(r, col + dc) && !painted(r + dr, col + dc) &&
+            r + dr >= 0 && r + dr < n && col + dc >= 0 && col + dc < n) {
+          const px = dc > 0 ? (col + 1) * c - h : col * c - h, py = dr > 0 ? (r + 1) * c - h : r * c - h;
+          out.push(`<rect x="${px}" y="${py}" width="${gap}" height="${gap}" fill="var(--fpanel)"/>`);
+        }
     }
     // Clue numbers fade once their field is the right size (dimmer still in bookmark mode).
     for (const [k, cl] of g.clue) {
