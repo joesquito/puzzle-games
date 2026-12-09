@@ -14,20 +14,20 @@
    COLOUR white ground, near-black ink; salmon + steel blue (Field); cobalt (Grid)
    TYPE Rubik for everything, bold numbers
    LAYOUT one column: title bar, board, status, buttons; menu is a grid of puzzle tiles */
-:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--green:#fa8072;--blue:#4682b4;--tgreen:#fcc0b8;--tblue:#a9c6df;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fline:#646e78;--fclue:#232d3c;--fs:#fa8072;--fb:#4682b4;--fts:#fca499;--ftb:#7daacd;--fs-sat:#a45f5c;--fb-sat:#386084;--fs-bm:#8f5757;--fb-bm:#355878;--fs-bmsat:#cf6f67;--fb-bmsat:#3f719c}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fline:#2c3138;--fclue:#efe6dc;--fs:#9c5a52;--fb:#3d6488;--fts:#5c403c;--ftb:#2f455a;--fs-sat:#be928a;--fb-sat:#8598aa;--fs-bm:#c6a097;--fb-bm:#96a5b2;--fs-bmsat:#ad766e;--fb-bmsat:#617e99}}
-:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fline:#2c3138;--fclue:#efe6dc;--fs:#9c5a52;--fb:#3d6488;--fts:#5c403c;--ftb:#2f455a;--fs-sat:#be928a;--fb-sat:#8598aa;--fs-bm:#c6a097;--fb-bm:#96a5b2;--fs-bmsat:#ad766e;--fb-bmsat:#617e99}
+:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--green:#fa8072;--blue:#4682b4;--tgreen:#fcc0b8;--tblue:#a9c6df;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fline:#646e78;--fclue:#232d3c;--fs:#fa8072;--fb:#4682b4;--fts:#fca499;--ftb:#7daacd;--fs-sat:#a45f5c;--fb-sat:#386084;--fs-bm:#8f5757;--fb-bm:#355878;--fs-bmsat:#cf6f67;--fb-bmsat:#3f719c;--fpanel:#e8ecf1;--fempty:#ffffff;--gb:#2f3640;--t0:#ffffff;--t1:#f3efe6;--t2:#e9f0f7;--t3:#eef4ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fline:#2c3138;--fclue:#efe6dc;--fs:#9c5a52;--fb:#3d6488;--fts:#5c403c;--ftb:#2f455a;--fs-sat:#be928a;--fb-sat:#8598aa;--fs-bm:#c6a097;--fb-bm:#96a5b2;--fs-bmsat:#ad766e;--fb-bmsat:#617e99;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
+:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--green:#f08a7c;--blue:#5a95c8;--tgreen:#6e4741;--tblue:#33506b;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fline:#2c3138;--fclue:#efe6dc;--fs:#9c5a52;--fb:#3d6488;--fts:#5c403c;--ftb:#2f455a;--fs-sat:#be928a;--fb-sat:#8598aa;--fs-bm:#c6a097;--fb-bm:#96a5b2;--fs-bmsat:#ad766e;--fb-bmsat:#617e99;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 .wrap{max-width:600px;margin:0 auto;padding-block:max(12px,env(safe-area-inset-top,0px)) 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-h1{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+h1{font-size:clamp(21px,6.4vw,28px);white-space:nowrap;line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}
 h2{font-size:20px;margin:0;font-weight:700;letter-spacing:-.01em}
 h3{font-size:15px;margin:18px 0 8px;font-weight:500;color:var(--dim)}
 .seg{display:inline-flex;background:var(--panel);border-radius:12px;padding:3px;gap:2px}
-.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:8px 14px;border-radius:9px;min-height:40px;cursor:pointer}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:8px 13px;border-radius:9px;min-height:40px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
 .tile{position:relative;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:8px 4px 6px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;min-height:58px;touch-action:manipulation}
@@ -49,31 +49,22 @@ details p,details li{color:var(--dim);font-size:15px}
 .status.win{color:var(--ok);font-weight:700;font-size:18px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tools.three{grid-template-columns:repeat(3,minmax(0,1fr))}
-.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:500;font-size:15px;min-height:46px;border-radius:12px;cursor:pointer;touch-action:manipulation}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:500;font-size:15px;min-height:48px;border-radius:14px;cursor:pointer;touch-action:manipulation;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1}
+.btn svg{width:20px;height:20px;flex:none}
+.btn.ib{font-size:12.5px;min-height:58px}
 .btn.on{background:var(--accent);border-color:var(--accent);color:var(--bg)}
 .btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:active:not(:disabled){transform:scale(.97)}
-/* Field board */
-/* Field board: same palette and clue fading as the desktop game */
-.fboard{container-type:inline-size;display:grid;gap:1px;background:var(--fline);border:1px solid var(--fline);width:100%;aspect-ratio:1;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-.fc{border:0;padding:0;margin:0;background:var(--cell);color:var(--fclue);font:inherit;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:background-color .12s}
-.fc.c1{background:var(--fs)}
-.fc.c2{background:var(--fb)}
-.fc.c3{background:var(--fts)}
-.fc.c4{background:var(--ftb)}
-.fc.lock{cursor:default}
-.fc.lock::after{content:"";position:absolute;inset:3px;border:2px solid var(--fline);pointer-events:none}
-.fc .n{transition:color .15s}
-.fc.c1.sat .n{color:var(--fs-sat)}
-.fc.c2.sat .n{color:var(--fb-sat)}
-.bm .fc.c1 .n{color:var(--fs-bm)}
-.bm .fc.c2 .n{color:var(--fb-bm)}
-.bm .fc.c1.sat .n{color:var(--fs-bmsat)}
-.bm .fc.c2.sat .n{color:var(--fb-bmsat)}
-.fboard.won .fc{cursor:default}
+/* Field board: one SVG; each field is drawn as one joined, rounded shape */
+.fwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--fpanel);border-radius:18px;padding:6px;transition:box-shadow .3s}
+.fwrap.won{box-shadow:0 0 0 2px var(--ok)}
+.fwrap svg{display:block;width:100%;cursor:pointer}
+.fwrap.won svg{cursor:default}
+.fwrap text{font-family:Rubik,system-ui,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central;transition:fill .2s}
 /* Grid board: one SVG drawn at real pixel size */
-.gwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.gwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--fpanel);border-radius:18px;padding:8px 10px 10px 4px;transition:box-shadow .3s}
+.gwrap.won{box-shadow:0 0 0 2px var(--ok)}
 .gwrap svg{display:block;width:100%;cursor:pointer}
 .gwrap.won svg{cursor:default}
 .gwrap text{font-family:Rubik,system-ui,sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
@@ -172,8 +163,25 @@ const UNPAINTED = new Set([EMPTY, TGREEN, TBLUE]);
 const BM_CYCLE = { 0: TGREEN, 3: TBLUE, 4: EMPTY, 1: TGREEN, 2: TGREEN };
 const SOLID = { 0: 0, 1: 1, 2: 2, 3: 1, 4: 2 };
 
+const ICONS = {
+  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  bookmark: 'M7 3.5h10v17l-5-3.6-5 3.6z',
+  restore: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.5v5h5',
+  commit: 'M5 12.5l4.5 4.5L19.5 7',
+  reset: 'M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.6M20.5 3.5v5h-5',
+  menu: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
+};
+const ico = (name, label) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg><span>${label}</span>`;
+// Redraw a board when its box changes width (phone rotation, panel resize).
+function watchWidth(el, redraw) {
+  let lastW = 0;
+  const ro = new ResizeObserver(() => { const w = Math.floor(el.clientWidth); if (w && w !== lastW) { lastW = w; redraw(); } });
+  ro.observe(el);
+  return ro;
+}
+
 const Field = (() => {
-  let g = null;   // the open puzzle
+  let g = null, fieldRO = null;   // the open puzzle
 
   const key = (n, i) => `field:v${DATA.field.version}:${n}:${i}`;
   const puzzles = n => DATA.field.sizes[n];
@@ -283,17 +291,70 @@ const Field = (() => {
   }
 
   function draw() {
-    const sat = satisfied(), n = g.size;
-    const board = document.getElementById('fboard');
-    board.className = 'fboard' + (g.bm ? ' bm' : '') + (g.won ? ' won' : '');
-    board.style.gridTemplateColumns = `repeat(${n},minmax(0,1fr))`;
-    board.style.fontSize = (50 / n) + 'cqw';
-    board.innerHTML = g.b.map((v, k) => {
-      const cl = g.clue.get(k);
-      const cls = `fc c${v}${cl ? ' lock' : ''}${sat.has(k) ? ' sat' : ''}`;
-      const label = `Row ${Math.floor(k / n) + 1}, column ${k % n + 1}${cl ? ', clue ' + cl.s : ''}`;
-      return `<button class="${cls}" data-k="${k}" aria-label="${label}">${cl ? `<span class="n">${cl.s}</span>` : ''}</button>`;
-    }).join('');
+    const sat = satisfied(), n = g.size, wrap = document.getElementById('fboard');
+    wrap.className = 'fwrap' + (g.won ? ' won' : '');
+    const W = Math.max(240, Math.floor(wrap.clientWidth - 12 || 320));
+    const c = W / n, gap = Math.max(2.5, c * 0.07), h = gap / 2, rad = c * 0.2;
+    g.L = { W, c };
+    const FILL = { 1: 'var(--fs)', 2: 'var(--fb)', 3: 'url(#ts)', 4: 'url(#tb)' };
+    const out = [];
+    // Tentative paint is drawn as pencil hatching over a pale tint of its colour.
+    const sw = Math.max(2, c * 0.09);
+    out.push(`<defs>
+      <pattern id="ts" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--fts)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fs)" opacity=".55"/></pattern>
+      <pattern id="tb" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--ftb)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fb)" opacity=".55"/></pattern>
+    </defs>`);
+    // A rectangle with its own radius on each corner.
+    const shape = (x1, y1, x2, y2, tl, tr, br, bl) =>
+      `M${x1 + tl} ${y1}H${x2 - tr}${tr ? `A${tr} ${tr} 0 0 1 ${x2} ${y1 + tr}` : ''}V${y2 - br}` +
+      `${br ? `A${br} ${br} 0 0 1 ${x2 - br} ${y2}` : ''}H${x1 + bl}${bl ? `A${bl} ${bl} 0 0 1 ${x1} ${y2 - bl}` : ''}` +
+      `V${y1 + tl}${tl ? `A${tl} ${tl} 0 0 1 ${x1 + tl} ${y1}` : ''}Z`;
+    for (let k = 0; k < n * n; k++) {
+      const r = Math.floor(k / n), col = k % n, v = g.b[k], x = col * c, y = r * c;
+      if (v === EMPTY) {
+        out.push(`<rect x="${x + h}" y="${y + h}" width="${c - gap}" height="${c - gap}" rx="${rad * 0.8}" fill="var(--fempty)"/>`);
+        continue;
+      }
+      // Join to same-coloured neighbours so a field reads as one shape.
+      const same = (rr, cc) => rr >= 0 && cc >= 0 && rr < n && cc < n && g.b[rr * n + cc] === v;
+      const T = same(r - 1, col), B = same(r + 1, col), L = same(r, col - 1), R = same(r, col + 1);
+      const x1 = L ? x - 1 : x + h, x2 = R ? x + c + 1 : x + c - h;
+      const y1 = T ? y - 1 : y + h, y2 = B ? y + c + 1 : y + c - h;
+      out.push(`<path d="${shape(x1, y1, x2, y2, !T && !L ? rad : 0, !T && !R ? rad : 0, !B && !R ? rad : 0, !B && !L ? rad : 0)}" fill="${FILL[v]}"/>`);
+    }
+    // Inside corners: where a field bends, trim the square tooth its corner cell leaves in the gap.
+    for (let r = 0; r < n - 1; r++) for (let col = 0; col < n; col++) {
+      const k = r * n + col, v = g.b[k];
+      if (v === EMPTY) continue;
+      for (const dc of [-1, 1]) {
+        const c2 = col + dc;
+        if (c2 < 0 || c2 >= n) continue;
+        if (g.b[k + dc] === v && g.b[k + n] === v && g.b[k + n + dc] !== v) {
+          const px = dc > 0 ? (col + 1) * c - h : col * c - h, py = (r + 1) * c - h;
+          out.push(`<rect x="${px}" y="${py}" width="${gap}" height="${gap}" fill="var(--fpanel)"/>`);
+        }
+      }
+    }
+    for (let r = 1; r < n; r++) for (let col = 0; col < n; col++) {
+      const k = r * n + col, v = g.b[k];
+      if (v === EMPTY) continue;
+      for (const dc of [-1, 1]) {
+        const c2 = col + dc;
+        if (c2 < 0 || c2 >= n) continue;
+        if (g.b[k + dc] === v && g.b[k - n] === v && g.b[k - n + dc] !== v) {
+          const px = dc > 0 ? (col + 1) * c - h : col * c - h, py = r * c - h;
+          out.push(`<rect x="${px}" y="${py}" width="${gap}" height="${gap}" fill="var(--fpanel)"/>`);
+        }
+      }
+    }
+    // Clue numbers: a soft disc marks them as fixed; the number fades once its field is the right size.
+    for (const [k, cl] of g.clue) {
+      const cx = (k % n) * c + c / 2, cy = Math.floor(k / n) * c + c / 2, side = cl.col === GREEN ? 'fs' : 'fb';
+      const tone = g.bm ? (sat.has(k) ? `--${side}-bmsat` : `--${side}-bm`) : (sat.has(k) ? `--${side}-sat` : '--fclue');
+      out.push(`<circle cx="${cx}" cy="${cy}" r="${c * 0.34}" fill="var(--fclue)" opacity="${sat.has(k) ? 0.05 : 0.13}"/>`);
+      out.push(`<text x="${cx}" y="${cy + c * 0.02}" font-size="${c * (cl.s > 9 ? 0.4 : 0.48)}" fill="var(${tone})">${cl.s}</text>`);
+    }
+    wrap.innerHTML = `<svg viewBox="0 0 ${W} ${W}" width="${W}" height="${W}" role="img" aria-label="Puzzle board">${out.join('')}</svg>`;
     const st = document.getElementById('fstatus');
     if (g.won) { st.className = 'status win'; st.textContent = 'Solved!'; }
     else {
@@ -315,10 +376,10 @@ const Field = (() => {
         <button class="btn main" data-a="next" ${next ? '' : 'disabled'}>Next</button>`;
     } else {
       tools.className = 'tools';
-      tools.innerHTML = `<button class="btn" data-a="undo" ${(g.bm ? g.bmUndo : g.undo).length ? '' : 'disabled'}>Undo</button>
-        <button class="btn ${g.bm ? 'on' : ''}" data-a="bookmark">${g.bm ? 'Restore' : 'Bookmark'}</button>
-        <button class="btn" data-a="commit" ${g.bm ? '' : 'disabled'}>Commit</button>
-        <button class="btn" data-a="reset">Reset</button>`;
+      tools.innerHTML = `<button class="btn ib" data-a="undo" ${(g.bm ? g.bmUndo : g.undo).length ? '' : 'disabled'}>${ico('undo', 'Undo')}</button>
+        <button class="btn ib ${g.bm ? 'on' : ''}" data-a="bookmark">${g.bm ? ico('restore', 'Restore') : ico('bookmark', 'Bookmark')}</button>
+        <button class="btn ib" data-a="commit" ${g.bm ? '' : 'disabled'}>${ico('commit', 'Commit')}</button>
+        <button class="btn ib" data-a="reset">${ico('reset', 'Reset')}</button>`;
     }
   }
 
@@ -328,11 +389,19 @@ const Field = (() => {
     open(n, route.idx);
     app.innerHTML = `<div class="bar"><button class="back" aria-label="All puzzles">‹</button>
       <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div></div>
-      <div id="fboard" class="fboard"></div>
+      <div id="fboard" class="fwrap"></div>
       <div id="fstatus" class="status" aria-live="polite"></div>
       <div id="ftools" class="tools"></div>`;
     app.querySelector('.back').onclick = () => go({ view: 'menu' });
-    document.getElementById('fboard').onclick = e => { const c = e.target.closest('.fc'); if (c) tap(+c.dataset.k); };
+    const wrap = document.getElementById('fboard');
+    wrap.onclick = e => {
+      const svg = wrap.querySelector('svg'); if (!svg || !g.L) return;
+      const box = svg.getBoundingClientRect(), f = g.L.W / box.width;
+      const col = Math.floor((e.clientX - box.left) * f / g.L.c), row = Math.floor((e.clientY - box.top) * f / g.L.c);
+      if (row >= 0 && col >= 0 && row < g.size && col < g.size) tap(row * g.size + col);
+    };
+    if (fieldRO) fieldRO.disconnect();
+    fieldRO = watchWidth(wrap, draw);
     document.getElementById('ftools').onclick = e => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'undo') undo();
@@ -389,7 +458,16 @@ const Grid = (() => {
     });
     const saved = store.get(key(n, i)) || {};
     const s = saved.s && saved.s.length === size * size ? saved.s.split('').map(Number) : Array(size * size).fill(0);
-    g = { n, i, size, p, region, label, s, undo: saved.undo || [], ever: !!saved.ever };
+    const tint = [];
+    p.regions.forEach((reg, ri) => {
+      const near = new Set();
+      for (const [r, c] of reg.cells)
+        for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]])
+          if (rr >= 0 && cc >= 0 && rr < size && cc < size && region[rr * size + cc] !== ri && tint[region[rr * size + cc]] !== undefined)
+            near.add(tint[region[rr * size + cc]]);
+      tint[ri] = [0, 1, 2, 3].find(t => !near.has(t)) ?? 0;
+    });
+    g = { n, i, size, p, region, label, tint, s, undo: saved.undo || [], ever: !!saved.ever };
     g.won = solved();
   }
   const save = () => store.set(key(g.n, g.i), { s: g.s.join(''), undo: g.undo, ever: g.ever });
@@ -427,7 +505,7 @@ const Grid = (() => {
     const x0 = W - 2 - n * c, y0 = Math.round(c * 1.2), H = y0 + n * c + 2;
     g.L = { W, c, x0, y0 };
     const num = c * 0.44, sm = Math.max(11, c * 0.27), tag = Math.max(10, c * 0.23);
-    const thick = Math.max(2.5, c * 0.065);
+    const thick = Math.max(2.2, c * 0.055);
     const tone = (s, tg) => s === tg ? 'var(--ok)' : s > tg ? 'var(--bad)' : 'var(--under)';
     const out = [];
     // Targets: big number, running sum under it once something is circled
@@ -441,7 +519,7 @@ const Grid = (() => {
     for (let k = 0; k < n * n; k++) {
       const r = Math.floor(k / n), col = k % n, x = x0 + col * c, y = y0 + r * c, cx = x + c / 2, cy = y + c / 2 + c * 0.04;
       const st = g.s[k];
-      out.push(`<rect x="${x}" y="${y}" width="${c}" height="${c}" fill="${st === 1 ? 'var(--elim)' : 'var(--cell)'}"/>`);
+      out.push(`<rect x="${x}" y="${y}" width="${c}" height="${c}" fill="${st === 1 ? 'var(--elim)' : `var(--t${g.tint[g.region[k]]})`}"/>`);
       if (st === 2) out.push(`<circle cx="${cx}" cy="${cy}" r="${c * 0.28}" fill="var(--circ)" stroke="var(--cobalt)" stroke-width="${Math.max(2, c * 0.05)}"/>`);
       out.push(`<text x="${cx}" y="${cy}" font-size="${num}" fill="${st === 2 ? 'var(--cobalt)' : st === 1 ? 'var(--dim)' : 'var(--ink)'}">${val(k)}</text>`);
       if (st === 1) out.push(`<line x1="${cx - c * 0.2}" y1="${cy + c * 0.2}" x2="${cx + c * 0.2}" y2="${cy - c * 0.2}" stroke="var(--dim)" stroke-width="${Math.max(1.5, c * 0.035)}" stroke-linecap="round"/>`);
@@ -458,7 +536,7 @@ const Grid = (() => {
       if (col === n - 1) bold += `M${x + c} ${y}V${y + c}`;
     }
     out.push(`<path d="${thin}" stroke="var(--gline)" stroke-width="1" fill="none"/>`);
-    out.push(`<path d="${bold}" stroke="${g.won ? 'var(--ok)' : 'var(--ink)'}" stroke-width="${thick}" stroke-linecap="square" fill="none"/>`);
+    out.push(`<path d="${bold}" stroke="${g.won ? 'var(--ok)' : 'var(--gb)'}" stroke-width="${thick}" stroke-linecap="square" fill="none"/>`);
     // Region targets in the top-left corner of each region
     for (const [k, ri] of g.label) {
       const x = x0 + (k % n) * c + thick / 2 + c * 0.06, y = y0 + Math.floor(k / n) * c + thick / 2 + c * 0.05;
@@ -480,9 +558,9 @@ const Grid = (() => {
         <button class="btn" data-a="menu">All puzzles</button>
         <button class="btn main" data-a="next" ${next ? '' : 'disabled'}>Next</button>`;
     } else {
-      tools.innerHTML = `<button class="btn" data-a="undo" ${g.undo.length ? '' : 'disabled'}>Undo</button>
-        <button class="btn" data-a="ask-reset">Reset</button>
-        <button class="btn" data-a="menu">All puzzles</button>`;
+      tools.innerHTML = `<button class="btn ib" data-a="undo" ${g.undo.length ? '' : 'disabled'}>${ico('undo', 'Undo')}</button>
+        <button class="btn ib" data-a="ask-reset">${ico('reset', 'Reset')}</button>
+        <button class="btn ib" data-a="menu">${ico('menu', 'All puzzles')}</button>`;
     }
   }
 
@@ -505,9 +583,7 @@ const Grid = (() => {
       if (row >= 0 && col >= 0 && row < g.size && col < g.size) tap(row * g.size + col);
     };
     if (gridRO) gridRO.disconnect();
-    let lastW = 0;
-    gridRO = new ResizeObserver(() => { const w = Math.floor(wrap.clientWidth); if (w && w !== lastW) { lastW = w; draw(); } });
-    gridRO.observe(wrap);
+    gridRO = watchWidth(wrap, draw);
     document.getElementById('gtools').onclick = e => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'undo') undo();
