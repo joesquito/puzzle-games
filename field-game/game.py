@@ -56,15 +56,15 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 C_BG               = (238, 244, 252)   # cool light blue-white
 C_EMPTY            = (255, 255, 255)
 # The two paint colours are called GREEN and BLUE in the code; players see sand and plum.
-C_GREEN            = (220, 199, 150)   # sand
-C_BLUE             = (138, 111, 153)   # plum
-C_TENTATIVE_GREEN  = (239, 229, 203)   # bookmark mode — pale sand
-C_TENTATIVE_BLUE   = (203, 188, 211)   # bookmark mode — pale plum
+C_GREEN            = (227, 196, 127)   # sand
+C_BLUE             = (138,  94, 163)   # plum
+C_TENTATIVE_GREEN  = (243, 229, 193)   # bookmark mode — pale sand
+C_TENTATIVE_BLUE   = (214, 194, 226)   # bookmark mode — pale plum
 C_GRID_LINE   = (100, 110, 120)        # cool gray
 C_TEXT_LIGHT  = (255, 248, 235)        # clue text on colored cells
 C_TEXT_DARK   = (35,   45,  60)        # clue text on empty/light cells
 C_TEXT_ON_GREEN = (58,  48,  36)       # clue text on sand
-C_TEXT_ON_BLUE  = (247, 242, 248)      # clue text on plum
+C_TEXT_ON_BLUE  = (249, 244, 251)      # clue text on plum
 
 C_HEADER_BG   = (35,   90, 140)        # dark steelblue
 C_HEADER_TXT  = (255, 248, 235)
@@ -80,7 +80,7 @@ C_STATUS_OK   = (70,  130, 180)        # steelblue
 C_STATUS_ERR  = (190,  60,  50)
 C_STATUS_DIM  = (120, 140, 160)        # cool blue-gray
 
-C_WIN_OVERLAY = (220, 199, 150, 70)    # RGBA — needs SRCALPHA surface
+C_WIN_OVERLAY = (227, 196, 127, 70)    # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
 CELL_COLORS = {
@@ -99,19 +99,19 @@ TEXT_COLORS = {
 }
 # Faded clue text — used when the region size exactly matches the clue value
 TEXT_FADED_COLORS = {
-    GREEN: (155, 139, 104),   # clue text blended 60% into sand
-    BLUE:  (182, 163, 191),   # clue text blended 60% into plum
+    GREEN: (159, 137,  91),   # clue text blended 60% into sand
+    BLUE:  (182, 154, 198),   # clue text blended 60% into plum
 }
 # Bookmark-mode clue text — dimmed to match the tentative / exploratory feel
 TEXT_BOOKMARK_COLORS = {
-    GREEN: (139, 124,  93),   # clue text blended 50% into sand
-    BLUE:  (192, 176, 200),   # clue text blended 50% into plum
+    GREEN: (142, 122,  82),   # clue text blended 50% into sand
+    BLUE:  (194, 169, 207),   # clue text blended 50% into plum
 }
 # Bookmark-mode clue text when region is satisfied (solid + tentative cells counted)
 # 80% blend into the cell background — barely visible, signals "done" exploratorily
 TEXT_BOOKMARK_SATISFIED_COLORS = {
-    GREEN: (188, 169, 127),   # clue text blended 80% into sand
-    BLUE:  (160, 137, 172),   # clue text blended 80% into plum
+    GREEN: (193, 166, 109),   # clue text blended 80% into sand
+    BLUE:  (160, 124, 181),   # clue text blended 80% into plum
 }
 
 # Cycle table for bookmark mode (tentative paints)
