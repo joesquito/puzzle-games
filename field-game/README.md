@@ -30,8 +30,7 @@ a size they run from easiest to hardest.
 Pre-colored clue cells are fixed. You paint the rest.
 
 The rules and tips are in [INSTRUCTIONS.md](./INSTRUCTIONS.md). The colors are
-called Green and Blue in the code and rules, but are drawn as salmon and
-steel blue.
+Green (a soft sage) and Blue (a muted slate).
 
 ### Controls
 

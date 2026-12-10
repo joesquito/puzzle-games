@@ -12,7 +12,7 @@ fields touch each other (except diagonally).
 
 | Action | Result |
 |--------|--------|
-| Click a cell once | Paint it **Green** (drawn as salmon) |
+| Click a cell once | Paint it **Green** |
 | Click it again | Paint it **Blue** |
 | Click a third time | Clear it |
 | `U` or **Undo** | Undo the last paint |

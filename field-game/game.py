@@ -55,13 +55,15 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 
 C_BG               = (238, 244, 252)   # cool light blue-white
 C_EMPTY            = (255, 255, 255)
-C_GREEN            = (250, 128, 114)   # salmon
-C_BLUE             = (70,  130, 180)   # steelblue
-C_TENTATIVE_GREEN  = (252, 164, 153)   # bookmark mode — halfway between washed-out and solid salmon
-C_TENTATIVE_BLUE   = (125, 170, 205)   # bookmark mode — halfway between washed-out and solid steelblue
+C_GREEN            = (172, 201, 165)   # sage green
+C_BLUE             = (95,  130, 168)   # slate blue
+C_TENTATIVE_GREEN  = (214, 229, 210)   # bookmark mode — pale sage
+C_TENTATIVE_BLUE   = (192, 208, 226)   # bookmark mode — pale slate
 C_GRID_LINE   = (100, 110, 120)        # cool gray
 C_TEXT_LIGHT  = (255, 248, 235)        # clue text on colored cells
 C_TEXT_DARK   = (35,   45,  60)        # clue text on empty/light cells
+C_TEXT_ON_GREEN = (35,  48,  42)       # clue text on sage green
+C_TEXT_ON_BLUE  = (244, 247, 250)      # clue text on slate blue
 
 C_HEADER_BG   = (35,   90, 140)        # dark steelblue
 C_HEADER_TXT  = (255, 248, 235)
@@ -77,7 +79,7 @@ C_STATUS_OK   = (70,  130, 180)        # steelblue
 C_STATUS_ERR  = (190,  60,  50)
 C_STATUS_DIM  = (120, 140, 160)        # cool blue-gray
 
-C_WIN_OVERLAY = (250, 128, 114, 70)    # RGBA — needs SRCALPHA surface
+C_WIN_OVERLAY = (172, 201, 165, 70)    # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
 CELL_COLORS = {
@@ -89,26 +91,26 @@ CELL_COLORS = {
 }
 TEXT_COLORS = {
     EMPTY:           C_TEXT_DARK,
-    GREEN:           C_TEXT_DARK,
-    BLUE:            C_TEXT_DARK,
+    GREEN:           C_TEXT_ON_GREEN,
+    BLUE:            C_TEXT_ON_BLUE,
     TENTATIVE_GREEN: C_TEXT_DARK,
     TENTATIVE_BLUE:  C_TEXT_DARK,
 }
 # Faded clue text — used when the region size exactly matches the clue value
 TEXT_FADED_COLORS = {
-    GREEN: (164,  95,  92),   # C_TEXT_DARK blended 40% into salmon
-    BLUE:  ( 56,  96, 132),   # C_TEXT_DARK blended 40% into steelblue
+    GREEN: (117, 140, 116),   # clue text blended 60% into sage
+    BLUE:  (155, 177, 201),   # clue text blended 60% into slate
 }
 # Bookmark-mode clue text — dimmed to match the tentative / exploratory feel
 TEXT_BOOKMARK_COLORS = {
-    GREEN: (143,  87,  87),   # C_TEXT_DARK blended 50% into salmon
-    BLUE:  ( 53,  88, 120),   # C_TEXT_DARK blended 50% into steelblue
+    GREEN: (104, 124, 104),   # clue text blended 50% into sage
+    BLUE:  (170, 188, 209),   # clue text blended 50% into slate
 }
 # Bookmark-mode clue text when region is satisfied (solid + tentative cells counted)
 # 80% blend into the cell background — barely visible, signals "done" exploratorily
 TEXT_BOOKMARK_SATISFIED_COLORS = {
-    GREEN: (207, 111, 103),   # C_TEXT_DARK blended 80% into salmon
-    BLUE:  ( 63, 113, 156),   # C_TEXT_DARK blended 80% into steelblue
+    GREEN: (145, 170, 140),   # clue text blended 80% into sage
+    BLUE:  (125, 153, 184),   # clue text blended 80% into slate
 }
 
 # Cycle table for bookmark mode (tentative paints)
@@ -1004,7 +1006,7 @@ class FieldGame:
         self.screen.blit(title_surf, title_surf.get_rect(center=(cx, mid - 180)))
 
         sub_surf = f_sub.render(
-            "Paint every cell Blue or Salmon  •  match all field sizes  •  no same-color edges",
+            "Paint every cell Green or Blue  •  match all field sizes  •  no same-color edges",
             True, (80, 90, 120),
         )
         self.screen.blit(sub_surf, sub_surf.get_rect(center=(cx, mid - 138)))

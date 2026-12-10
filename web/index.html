@@ -14,9 +14,9 @@
    COLOUR white ground, near-black ink; sage green + slate blue (Field); cobalt (Grid)
    TYPE Rubik for everything, bold numbers
    LAYOUT one column: title bar, board, status, buttons; menu is a grid of puzzle tiles */
-:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fs:#acc9a5;--fb:#5f82a8;--fts:#d6e5d2;--ftb:#c0d0e2;--fs-clue:#23302a;--fb-clue:#f4f7fa;--fs-sat:#758c74;--fb-sat:#9bb1c9;--fs-bm:#687c68;--fb-bm:#aabcd1;--fs-bmsat:#91aa8c;--fb-bmsat:#7d99b8;--fpanel:#e6eaee;--fempty:#ffffff;--gb:#2f3640;--t0:#ffffff;--t1:#f1f3f5;--t2:#e9eff6;--t3:#edf3ee}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
-:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
+:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fs:#acc9a5;--fb:#5f82a8;--fts:#d6e5d2;--ftb:#c0d0e2;--fs-clue:#23302a;--fb-clue:#f4f7fa;--fs-sat:#758c74;--fb-sat:#9bb1c9;--fs-bm:#687c68;--fb-bm:#aabcd1;--fs-bmsat:#91aa8c;--fb-bmsat:#7d99b8;--fpanel:#e6eaee;--fempty:#ffffff;--fgrid:rgba(20,30,40,.09);--gb:#2f3640;--t0:#ffffff;--t1:#f1f3f5;--t2:#e9eff6;--t3:#edf3ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--fgrid:rgba(255,255,255,.07);--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
+:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--fgrid:rgba(255,255,255,.07);--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -324,6 +324,14 @@ const Field = (() => {
       const y1 = T ? y - 1 : y + h, y2 = B ? y + c + 1 : y + c - h;
       out.push(`<path d="${shape(x1, y1, x2, y2, !T && !L ? rad : 0, !T && !R ? rad : 0, !B && !R ? rad : 0, !B && !L ? rad : 0)}" fill="${FILL[v]}"/>`);
     }
+    // Very faint lines between painted cells, so the grid still shows through the colour.
+    let seams = '';
+    for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
+      if (!painted(r, col)) continue;
+      if (painted(r, col + 1)) seams += `M${(col + 1) * c} ${r * c + (painted(r - 1, col) && painted(r - 1, col + 1) ? 0 : h)}V${(r + 1) * c - (painted(r + 1, col) && painted(r + 1, col + 1) ? 0 : h)}`;
+      if (painted(r + 1, col)) seams += `M${col * c + (painted(r, col - 1) && painted(r + 1, col - 1) ? 0 : h)} ${(r + 1) * c}H${(col + 1) * c - (painted(r, col + 1) && painted(r + 1, col + 1) ? 0 : h)}`;
+    }
+    out.push(`<path d="${seams}" stroke="var(--fgrid)" stroke-width="1" fill="none"/>`);
     // Inside corners of the painted area: trim the square tooth a corner cell leaves in the gap.
     for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) {
       if (!painted(r, col)) continue;
