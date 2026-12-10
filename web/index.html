@@ -11,12 +11,12 @@
 /* VOICE everyday: a pocket puzzle book you play on the bus
    IDEA each game is its own printed page: a board, its clues, a pencil
    PICTURE the live board, drawn large, top of the first screen
-   COLOUR white ground, near-black ink; sage green + slate blue (Field); cobalt (Grid)
+   COLOUR white ground, near-black ink; sand + plum (Field); cobalt (Grid)
    TYPE Rubik for everything, bold numbers
    LAYOUT one column: title bar, board, status, buttons; menu is a grid of puzzle tiles */
-:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fs:#acc9a5;--fb:#5f82a8;--fts:#d6e5d2;--ftb:#c0d0e2;--fs-clue:#23302a;--fb-clue:#f4f7fa;--fs-sat:#758c74;--fb-sat:#9bb1c9;--fs-bm:#687c68;--fb-bm:#aabcd1;--fs-bmsat:#91aa8c;--fb-bmsat:#7d99b8;--fpanel:#e6eaee;--fempty:#ffffff;--fgrid:rgba(20,30,40,.09);--gb:#2f3640;--t0:#ffffff;--t1:#f1f3f5;--t2:#e9eff6;--t3:#edf3ee}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--fgrid:rgba(255,255,255,.07);--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
-:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#5d7a5b;--fb:#3d5675;--fts:#34423a;--ftb:#29374a;--fs-clue:#eef2ec;--fb-clue:#e8edf4;--fs-sat:#97aa95;--fb-sat:#8192a8;--fs-bm:#a6b6a4;--fb-bm:#92a2b4;--fs-bmsat:#7a9278;--fb-bmsat:#5f748e;--fpanel:#191c21;--fempty:#262a31;--fgrid:rgba(255,255,255,.07);--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
+:root{--bg:#ffffff;--ink:#17191d;--dim:#646a73;--line:#d9dce1;--panel:#f3f4f6;--cobalt:#1460bb;--circ:#d7e8ff;--elim:#e2e3e0;--ok:#16883a;--bad:#c62828;--under:#4f55c4;--accent:#1460bb;--cell:#ffffff;--gline:#cfd3d8;--fs:#dcc796;--fb:#8a6f99;--fts:#efe5cb;--ftb:#cbbcd3;--fs-clue:#3a3024;--fb-clue:#f7f2f8;--fs-sat:#9b8b68;--fb-sat:#b6a3bf;--fs-bm:#8b7c5d;--fb-bm:#c0b0c8;--fs-bmsat:#bca97f;--fb-bmsat:#a089ac;--fpanel:#e6eaee;--fempty:#ffffff;--fgrid:rgba(20,30,40,.09);--gb:#2f3640;--t0:#ffffff;--t1:#f1f3f5;--t2:#e9eff6;--t3:#edf3ee}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#8c7c55;--fb:#5e4b6b;--fts:#3f3829;--ftb:#362c3d;--fs-clue:#f4eee0;--fb-clue:#efe8f2;--fs-sat:#b6aa8d;--fb-sat:#988aa1;--fs-bm:#c0b59a;--fb-bm:#a69aae;--fs-bmsat:#a19371;--fb-bmsat:#7b6a86;--fpanel:#191c21;--fempty:#262a31;--fgrid:rgba(255,255,255,.07);--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}}
+:root[data-theme="dark"]{--bg:#121417;--ink:#eceef1;--dim:#9aa1ab;--line:#353a42;--panel:#1d2126;--cobalt:#7fb2ff;--circ:#1d3557;--elim:#2a2d31;--ok:#4cc46e;--bad:#e0837a;--under:#9aa0ff;--accent:#6f98c8;--cell:#1b1e23;--gline:#3a4049;--fs:#8c7c55;--fb:#5e4b6b;--fts:#3f3829;--ftb:#362c3d;--fs-clue:#f4eee0;--fb-clue:#efe8f2;--fs-sat:#b6aa8d;--fb-sat:#988aa1;--fs-bm:#c0b59a;--fb-bm:#a69aae;--fs-bmsat:#a19371;--fb-bmsat:#7b6a86;--fpanel:#191c21;--fempty:#262a31;--fgrid:rgba(255,255,255,.07);--gb:#8a94a2;--t0:#22262c;--t1:#2b2f37;--t2:#1f2833;--t3:#26303a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -304,7 +304,7 @@ const Field = (() => {
       <pattern id="ts" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--fts)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fs)" opacity=".55"/></pattern>
       <pattern id="tb" width="${sw * 2}" height="${sw * 2}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${sw * 2}" height="${sw * 2}" fill="var(--ftb)"/><rect width="${sw}" height="${sw * 2}" fill="var(--fb)" opacity=".55"/></pattern>
     </defs>`);
-    // Painted cells join each other (green and blue alike) edge to edge; where the
+    // Painted cells join each other (sand and plum alike) edge to edge; where the
     // painted area meets white space or the board edge it is inset and rounded,
     // matching the empty tiles.
     const rad = c * 0.14;
@@ -420,11 +420,11 @@ const Field = (() => {
           <b>${i + 1}</b><small>${esc(p.d)}</small></button>`;
       }).join('')}</div>
       <details><summary>How to play</summary>
-        <p>Paint every cell green or blue. Each connected patch of one colour is a field.</p>
+        <p>Paint every cell sand or plum. Each connected patch of one colour is a field.</p>
         <ul><li>Every field holds exactly one number.</li>
         <li>That number is the field's size in cells.</li>
         <li>The numbered cells are already painted and can't change.</li></ul>
-        <p>Tap a cell to cycle it: empty, green, blue, empty. A number fades once its field is the right size.</p>
+        <p>Tap a cell to cycle it: empty, sand, plum, empty. A number fades once its field is the right size.</p>
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>

@@ -1,7 +1,7 @@
 """
 Field Game — Pygame implementation
 -----------------------------------
-A grid-based logic puzzle. Paint every cell Green or Blue so that:
+A grid-based logic puzzle. Paint every cell Sand or Plum so that:
   - Every field's cell count matches its number clue.
   - No two same-colored fields share an edge (diagonal contact is fine).
 
@@ -55,15 +55,16 @@ TENTATIVE_BLUE   = 4   # bookmark mode — washed-out blue
 
 C_BG               = (238, 244, 252)   # cool light blue-white
 C_EMPTY            = (255, 255, 255)
-C_GREEN            = (172, 201, 165)   # sage green
-C_BLUE             = (95,  130, 168)   # slate blue
-C_TENTATIVE_GREEN  = (214, 229, 210)   # bookmark mode — pale sage
-C_TENTATIVE_BLUE   = (192, 208, 226)   # bookmark mode — pale slate
+# The two paint colours are called GREEN and BLUE in the code; players see sand and plum.
+C_GREEN            = (220, 199, 150)   # sand
+C_BLUE             = (138, 111, 153)   # plum
+C_TENTATIVE_GREEN  = (239, 229, 203)   # bookmark mode — pale sand
+C_TENTATIVE_BLUE   = (203, 188, 211)   # bookmark mode — pale plum
 C_GRID_LINE   = (100, 110, 120)        # cool gray
 C_TEXT_LIGHT  = (255, 248, 235)        # clue text on colored cells
 C_TEXT_DARK   = (35,   45,  60)        # clue text on empty/light cells
-C_TEXT_ON_GREEN = (35,  48,  42)       # clue text on sage green
-C_TEXT_ON_BLUE  = (244, 247, 250)      # clue text on slate blue
+C_TEXT_ON_GREEN = (58,  48,  36)       # clue text on sand
+C_TEXT_ON_BLUE  = (247, 242, 248)      # clue text on plum
 
 C_HEADER_BG   = (35,   90, 140)        # dark steelblue
 C_HEADER_TXT  = (255, 248, 235)
@@ -79,7 +80,7 @@ C_STATUS_OK   = (70,  130, 180)        # steelblue
 C_STATUS_ERR  = (190,  60,  50)
 C_STATUS_DIM  = (120, 140, 160)        # cool blue-gray
 
-C_WIN_OVERLAY = (172, 201, 165, 70)    # RGBA — needs SRCALPHA surface
+C_WIN_OVERLAY = (220, 199, 150, 70)    # RGBA — needs SRCALPHA surface
 
 # Maps color ID → fill color and text color
 CELL_COLORS = {
@@ -98,19 +99,19 @@ TEXT_COLORS = {
 }
 # Faded clue text — used when the region size exactly matches the clue value
 TEXT_FADED_COLORS = {
-    GREEN: (117, 140, 116),   # clue text blended 60% into sage
-    BLUE:  (155, 177, 201),   # clue text blended 60% into slate
+    GREEN: (155, 139, 104),   # clue text blended 60% into sand
+    BLUE:  (182, 163, 191),   # clue text blended 60% into plum
 }
 # Bookmark-mode clue text — dimmed to match the tentative / exploratory feel
 TEXT_BOOKMARK_COLORS = {
-    GREEN: (104, 124, 104),   # clue text blended 50% into sage
-    BLUE:  (170, 188, 209),   # clue text blended 50% into slate
+    GREEN: (139, 124,  93),   # clue text blended 50% into sand
+    BLUE:  (192, 176, 200),   # clue text blended 50% into plum
 }
 # Bookmark-mode clue text when region is satisfied (solid + tentative cells counted)
 # 80% blend into the cell background — barely visible, signals "done" exploratorily
 TEXT_BOOKMARK_SATISFIED_COLORS = {
-    GREEN: (145, 170, 140),   # clue text blended 80% into sage
-    BLUE:  (125, 153, 184),   # clue text blended 80% into slate
+    GREEN: (188, 169, 127),   # clue text blended 80% into sand
+    BLUE:  (160, 137, 172),   # clue text blended 80% into plum
 }
 
 # Cycle table for bookmark mode (tentative paints)
@@ -1006,7 +1007,7 @@ class FieldGame:
         self.screen.blit(title_surf, title_surf.get_rect(center=(cx, mid - 180)))
 
         sub_surf = f_sub.render(
-            "Paint every cell Green or Blue  •  match all field sizes  •  no same-color edges",
+            "Paint every cell Sand or Plum  •  match all field sizes  •  no same-color edges",
             True, (80, 90, 120),
         )
         self.screen.blit(sub_surf, sub_surf.get_rect(center=(cx, mid - 138)))

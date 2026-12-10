@@ -30,13 +30,13 @@ a size they run from easiest to hardest.
 Pre-colored clue cells are fixed. You paint the rest.
 
 The rules and tips are in [INSTRUCTIONS.md](./INSTRUCTIONS.md). The colors are
-Green (a soft sage) and Blue (a muted slate).
+Sand and Plum. (Inside the code they are still named GREEN and BLUE.)
 
 ### Controls
 
 | Input                | Action                                              |
 |----------------------|-----------------------------------------------------|
-| Left-click a cell    | Cycle it: empty → Green → Blue → empty              |
+| Left-click a cell    | Cycle it: empty → Sand → Plum → empty              |
 | `U` or **Undo**      | Undo the last paint                                 |
 | `B` or **Bookmark**  | Start exploring from a restore point (see below)    |
 | **Restore**          | Shown while bookmarking; returns to the restore point |

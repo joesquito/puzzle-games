@@ -3,7 +3,7 @@
 ## Overview
 
 Field Game is a grid-based logic puzzle. Your goal is to paint every cell of the grid
-either **Green** or **Blue** so that all numbered clues are satisfied and no same-colored
+either **Sand** or **Plum** so that all numbered clues are satisfied and no same-colored
 fields touch each other (except diagonally).
 
 ---
@@ -12,8 +12,8 @@ fields touch each other (except diagonally).
 
 | Action | Result |
 |--------|--------|
-| Click a cell once | Paint it **Green** |
-| Click it again | Paint it **Blue** |
+| Click a cell once | Paint it **Sand** |
+| Click it again | Paint it **Plum** |
 | Click a third time | Clear it |
 | `U` or **Undo** | Undo the last paint |
 | `B` or **Bookmark** | Try out a guess from a restore point (see the README) |
@@ -32,32 +32,32 @@ the same color. Diagonally adjacent cells of the same color are **not** part of 
 field.
 
 ### 2. Number Clues
-**Every field — both Green and Blue — contains exactly one number clue** somewhere
+**Every field — both Sand and Plum — contains exactly one number clue** somewhere
 among its cells. That number tells you the **total size** of that field.
 
 - A cell showing **5** means the entire connected group it belongs to contains exactly
   5 cells.
 - The number sits in one cell of the field, but the size constraint applies to the
   whole group.
-- When you paint a cell Green or Blue, you are assigning it to the field whose number
+- When you paint a cell Sand or Plum, you are assigning it to the field whose number
   clue it carries (or to an adjacent same-colored group).
 
 ### 3. Adjacency Constraint
 **Same-colored fields may not share an edge (up/down/left/right).**
 
-- Two separate Green fields cannot be orthogonally adjacent.
-- Two separate Blue fields cannot be orthogonally adjacent.
-- A Green field and a Blue field **can** share an edge — different colors are fine.
+- Two separate Sand fields cannot be orthogonally adjacent.
+- Two separate Plum fields cannot be orthogonally adjacent.
+- A Sand field and a Plum field **can** share an edge — different colors are fine.
 - Diagonal contact between same-colored fields is **allowed**.
 
 > Note: if two same-colored cells touch orthogonally they automatically become **one
 > field**, so this rule really means each same-colored connected region must be
 > surrounded on all four cardinal sides by cells of the opposite color (or the grid
-> edge). There is no way to have two Green fields side-by-side without them merging.
+> edge). There is no way to have two Sand fields side-by-side without them merging.
 
 ### 4. Win Condition
 The puzzle is solved when:
-- Every cell is painted Green or Blue (no blank cells remain).
+- Every cell is painted Sand or Plum (no blank cells remain).
 - Every field's cell count exactly matches its number clue.
 - No two same-colored fields are orthogonally adjacent.
 
@@ -90,7 +90,7 @@ solution. Every field shows its number; there are no hidden (`?`) fields.
 [ ][ ][ ][ ][ ]
 ```
 
-- The `4` in row 1, column 4 means its Green/Blue field spans 4 connected cells.
+- The `4` in row 1, column 4 means its Sand/Plum field spans 4 connected cells.
 - The `5` in row 2, column 3 belongs to a different field of exactly 5 cells.
 - Same-colored fields built from those clues cannot be orthogonally adjacent.
 
