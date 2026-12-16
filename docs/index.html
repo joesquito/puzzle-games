@@ -46,9 +46,12 @@ details p,details li{color:var(--dim);font-size:15px}
 .bar .ttl small{display:block;color:var(--dim);font-size:13px}
 .status{min-height:44px;margin:10px 0 8px;font-size:15px;color:var(--dim)}
 .status.err{color:var(--bad)}
+.status.good{color:var(--ok)}
 .status.win{color:var(--ok);font-weight:700;font-size:18px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tools.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tools.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.tools.five .btn.ib{font-size:12px}
 .btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-weight:500;font-size:15px;min-height:48px;border-radius:14px;cursor:pointer;touch-action:manipulation;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;line-height:1.1}
 .btn svg{width:20px;height:20px;flex:none}
 .btn.ib{font-size:12.5px;min-height:58px}
@@ -169,6 +172,7 @@ const ICONS = {
   restore: 'M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 3.5v5h5',
   commit: 'M5 12.5l4.5 4.5L19.5 7',
   reset: 'M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.6M20.5 3.5v5h-5',
+  check: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.8 15.8 20.5 20.5',
   menu: 'M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z',
 };
 const ico = (name, label) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg><span>${label}</span>`;
@@ -193,7 +197,7 @@ const Field = (() => {
     let b = saved.b && saved.b.length === size * size ? saved.b.split('').map(Number) : null;
     if (!b) { b = Array(size * size).fill(EMPTY); for (const [k, v] of clue) b[k] = v.col; }
     g = { n, i, size, clue, b, undo: saved.undo || [], bm: saved.bm || null, bmUndo: saved.bmUndo || [],
-          ever: !!saved.ever, last: -1 };
+          ever: !!saved.ever, last: -1, sol: p.sol, quietUntil: 0, wrong: null, checkMsg: null };
     g.won = isSolved();
   }
   function save() {
@@ -249,8 +253,27 @@ const Field = (() => {
     return sat;
   }
 
+  // After any change, rule warnings wait until the player has paused for this long,
+  // so there is time to finish a move; a Check result is cleared.
+  const QUIET_MS = 2000;
+  let warnTimer = null;
+  function changed() { g.quietUntil = Date.now() + QUIET_MS; g.wrong = null; g.checkMsg = null; }
+  function check() {
+    const wrong = new Set();
+    for (let k = 0; k < g.b.length; k++)
+      if (SOLID[g.b[k]] !== EMPTY && SOLID[g.b[k]] !== +g.sol[k]) wrong.add(k);
+    const left = g.b.filter(v => UNPAINTED.has(v)).length;
+    g.wrong = wrong;
+    g.checkMsg = wrong.size
+      ? [`${wrong.size} cell${wrong.size === 1 ? ' is' : 's are'} wrong (outlined in red).`, 'err']
+      : [`No mistakes so far. ${left} cell${left === 1 ? '' : 's'} left to paint.`, 'good'];
+    g.quietUntil = 0;
+    draw();
+  }
+
   function tap(k) {
     if (g.won || g.clue.has(k)) return;
+    changed();
     if (!g.bm) { g.undo.push(pack()); if (g.undo.length > MAX_UNDO) g.undo.shift(); }
     else { g.bmUndo.push([k, g.b[k]]); if (g.bmUndo.length > MAX_UNDO) g.bmUndo.shift(); }
     g.b[k] = g.bm ? BM_CYCLE[g.b[k]] : (g.b[k] + 1) % 3;
@@ -267,24 +290,26 @@ const Field = (() => {
   }
   function checkWin() { if (isSolved()) { g.won = true; g.ever = true; } }
   function undo() {
-    g.last = -1;
+    changed(); g.last = -1;
     if (g.bm) { const e = g.bmUndo.pop(); if (e) g.b[e[0]] = e[1]; }
     else { const s = g.undo.pop(); if (s) unpack(s); }
     save(); draw();
   }
   function bookmark() {
-    g.last = -1;
+    changed(); g.last = -1;
     if (!g.bm) { g.bm = pack(); g.bmUndo = []; }
     else { unpack(g.bm); g.bm = null; g.bmUndo = []; }     // Restore
     save(); draw();
   }
   function commit() {
+    changed();
     g.undo.push(g.bm); if (g.undo.length > MAX_UNDO) g.undo.shift();
     g.b = g.b.map(v => v === TGREEN ? GREEN : v === TBLUE ? BLUE : v);
     g.bm = null; g.bmUndo = []; g.last = -1;
     checkWin(); save(); draw();
   }
   function reset() {
+    changed();
     for (let k = 0; k < g.b.length; k++) if (!g.clue.has(k)) g.b[k] = EMPTY;
     g.undo = []; g.bm = null; g.bmUndo = []; g.last = -1; g.won = false;
     save(); draw();
@@ -336,6 +361,10 @@ const Field = (() => {
       if (painted(r + 1, col)) seams += `M${col * c + lft} ${(r + 1) * c}H${(col + 1) * c - rgt}`;
     }
     out.push(`<path d="${seams}" stroke="var(--fgrid)" stroke-width="${Math.max(1.5, c * 0.03)}" fill="none"/>`);
+    if (g.wrong) for (const k of g.wrong) {
+      const i = c * 0.09;
+      out.push(`<rect x="${(k % n) * c + i}" y="${Math.floor(k / n) * c + i}" width="${c - 2 * i}" height="${c - 2 * i}" rx="${rad * 0.8}" fill="none" stroke="var(--bad)" stroke-width="${Math.max(2.5, c * 0.06)}"/>`);
+    }
     // Clue numbers fade once their field is the right size (dimmer still in bookmark mode).
     for (const [k, cl] of g.clue) {
       const cx = (k % n) * c + c / 2, cy = Math.floor(k / n) * c + c / 2, side = cl.col === GREEN ? 'fs' : 'fb';
@@ -344,10 +373,16 @@ const Field = (() => {
     }
     wrap.innerHTML = `<svg viewBox="0 0 ${W} ${W}" width="${W}" height="${W}" role="img" aria-label="Puzzle board">${out.join('')}</svg>`;
     const st = document.getElementById('fstatus');
+    clearTimeout(warnTimer);
     if (g.won) { st.className = 'status win'; st.textContent = 'Solved!'; }
+    else if (g.checkMsg) { st.className = 'status ' + g.checkMsg[1]; st.textContent = g.checkMsg[0]; }
     else {
-      const p = validate();
-      if (p.length) { st.className = 'status err'; st.textContent = p[0]; }
+      const p = validate(), wait = g.quietUntil - Date.now();
+      if (p.length && wait > 0) {
+        const open = g;
+        warnTimer = setTimeout(() => { if (g === open && document.getElementById('fstatus')) draw(); }, wait + 20);
+      }
+      if (p.length && wait <= 0) { st.className = 'status err'; st.textContent = p[0]; }
       else {
         const left = g.b.filter(v => UNPAINTED.has(v)).length;
         st.className = 'status';
@@ -363,8 +398,9 @@ const Field = (() => {
         <button class="btn" data-a="menu">All puzzles</button>
         <button class="btn main" data-a="next" ${next ? '' : 'disabled'}>Next</button>`;
     } else {
-      tools.className = 'tools';
+      tools.className = 'tools five';
       tools.innerHTML = `<button class="btn ib" data-a="undo" ${(g.bm ? g.bmUndo : g.undo).length ? '' : 'disabled'}>${ico('undo', 'Undo')}</button>
+        <button class="btn ib" data-a="check">${ico('check', 'Check')}</button>
         <button class="btn ib ${g.bm ? 'on' : ''}" data-a="bookmark">${g.bm ? ico('restore', 'Restore') : ico('bookmark', 'Bookmark')}</button>
         <button class="btn ib" data-a="commit" ${g.bm ? '' : 'disabled'}>${ico('commit', 'Commit')}</button>
         <button class="btn ib" data-a="reset">${ico('reset', 'Reset')}</button>`;
@@ -394,6 +430,7 @@ const Field = (() => {
       const a = e.target.closest('button')?.dataset.a;
       if (a === 'undo') undo();
       else if (a === 'bookmark') bookmark();
+      else if (a === 'check') check();
       else if (a === 'commit') ask('Keep your tentative paint? You can undo the whole bookmark session in one step afterwards.', 'Commit', commit);
       else if (a === 'reset') ask('Clear the whole board and its undo history?', 'Reset', reset);
       else if (a === 'replay') reset();
@@ -421,6 +458,8 @@ const Field = (() => {
         <p>Tap a cell to cycle it: empty, sand, plum, empty. A number fades once its field is the right size.</p>
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
+        <p><b>Check</b> tells you whether any of your paint is wrong and outlines those cells in red.
+        Rule warnings appear once you pause for a couple of seconds.</p>
         <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>
       </details>`;
     bindSizeTabs('field'); bindTiles();

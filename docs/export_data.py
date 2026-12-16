@@ -2,8 +2,9 @@
 Write docs/puzzle-data.js from the games' own puzzle files.
 
 The web page can't run Python, so this turns the finished puzzles into a
-JavaScript file it loads.  Only what a player sees is exported (clues, cell
-values and targets), never the answers.
+JavaScript file it loads.  The grid puzzle exports only what a player sees
+(cell values and targets); the field game also exports each answer, which
+its Check button needs.
 
 Run after regenerating either game's puzzles:  python docs/export_data.py
 """
@@ -13,7 +14,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "grid-puzzle"))
+sys.path.insert(0, str(ROOT / "field-game"))
 from puzzle.puzzle_catalog import CATALOG, CATALOG_VERSION  # noqa: E402
+import puzzlegen  # noqa: E402
+
+
+def field_answer(n: int, puzzle: dict) -> str:
+    """The unique solution as one digit per cell (1 and 2 are the two colours)."""
+    clues = {(r, c): (size, col) for r, c, size, col in puzzle["clues"]}
+    grid, _ = puzzlegen.deduce(n, clues)
+    assert grid is not None, "every shipped puzzle is solvable by deduction"
+    return "".join(str(v) for row in grid for v in row)
 
 
 def field_data() -> dict:
@@ -21,7 +32,8 @@ def field_data() -> dict:
     return {
         "version": bank["version"],
         "sizes": {
-            n: [{"d": p["difficulty"], "clues": p["clues"]} for p in puzzles]
+            n: [{"d": p["difficulty"], "clues": p["clues"], "sol": field_answer(int(n), p)}
+                for p in puzzles]
             for n, puzzles in bank["puzzles"].items()
         },
     }
