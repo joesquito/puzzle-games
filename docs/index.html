@@ -63,8 +63,8 @@ details p,details li{color:var(--dim);font-size:15px}
 .fwrap{width:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--fpanel);border-radius:12px;padding:6px;border:3px solid transparent;transition:box-shadow .3s,border-color .15s}
 .fwrap.b1{border-color:var(--fs)}
 .fwrap.b2{border-color:var(--fb)}
-.brush{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
-.sw{border:0;border-radius:14px;min-height:52px;font:inherit;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;outline:3px solid transparent;outline-offset:2px;opacity:.7;transition:outline-color .12s,opacity .12s}
+.brush{display:flex;gap:10px;flex:none}
+.sw{width:42px;height:42px;border:0;border-radius:12px;padding:0;font:inherit;font-weight:700;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;outline:3px solid transparent;outline-offset:2px;opacity:.7;transition:outline-color .12s,opacity .12s}
 .sw.s1{background:var(--fs);color:var(--fs-clue)}
 .sw.s2{background:var(--fb);color:var(--fb-clue)}
 .sw[aria-pressed="true"]{outline-color:var(--ink);opacity:1}
@@ -454,11 +454,11 @@ const Field = (() => {
     if (!list || !list[route.idx]) return go({ view: 'menu' });
     open(n, route.idx);
     app.innerHTML = `<div class="bar"><button class="back" aria-label="All puzzles">‹</button>
-      <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div></div>
+      <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div>
       <div id="fbrush" class="brush" role="group" aria-label="Paint colour">
-        <button class="sw s1" data-brush="1" aria-pressed="false">Sand</button>
-        <button class="sw s2" data-brush="2" aria-pressed="false">Plum</button>
-      </div>
+        <button class="sw s1" data-brush="1" aria-pressed="false" aria-label="Sand" title="Sand"></button>
+        <button class="sw s2" data-brush="2" aria-pressed="false" aria-label="Plum" title="Plum"></button>
+      </div></div>
       <div id="fboard" class="fwrap"></div>
       <div id="fstatus" class="status" aria-live="polite"></div>
       <div id="ftools" class="tools"></div>`;
@@ -501,7 +501,7 @@ const Field = (() => {
         <ul><li>Every field holds exactly one number.</li>
         <li>That number is the field's size in cells.</li>
         <li>The numbered cells are already painted and can't change.</li></ul>
-        <p>Pick sand or plum at the top, then tap a cell to paint it, or drag across several. Tap a cell that already has the colour (or start a drag on one) to wipe it. Tapping a number picks its colour. A number fades once its field is the right size.</p>
+        <p>Pick sand or plum with the two squares at the top right, then tap a cell to paint it, or drag across several. Tap a cell that already has the colour (or start a drag on one) to wipe it. Tapping a number picks its colour. A number fades once its field is the right size.</p>
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p><b>Check</b> tells you whether any of your paint is wrong and outlines those cells in red.
