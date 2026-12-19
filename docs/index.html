@@ -255,7 +255,7 @@ const Field = (() => {
 
   // After any change, rule warnings wait until the player has paused for this long,
   // so there is time to finish a move; a Check result is cleared.
-  const QUIET_MS = 2000;
+  const QUIET_MS = 1000;
   let warnTimer = null;
   function changed() { g.quietUntil = Date.now() + QUIET_MS; g.wrong = null; g.checkMsg = null; }
   function check() {
@@ -459,7 +459,7 @@ const Field = (() => {
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p><b>Check</b> tells you whether any of your paint is wrong and outlines those cells in red.
-        Rule warnings appear once you pause for a couple of seconds.</p>
+        Rule warnings appear once you pause for a second.</p>
         <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>
       </details>`;
     bindSizeTabs('field'); bindTiles();
