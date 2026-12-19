@@ -60,7 +60,15 @@ details p,details li{color:var(--dim);font-size:15px}
 .btn:disabled{opacity:.4;cursor:default}
 .btn:active:not(:disabled){transform:scale(.97)}
 /* Field board: one SVG; each field is drawn as one joined, rounded shape */
-.fwrap{width:100%;touch-action:manipulation;user-select:none;-webkit-user-select:none;background:var(--fpanel);border-radius:12px;padding:6px;transition:box-shadow .3s}
+.fwrap{width:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;background:var(--fpanel);border-radius:12px;padding:6px;border:3px solid transparent;transition:box-shadow .3s,border-color .15s}
+.fwrap.b1{border-color:var(--fs)}
+.fwrap.b2{border-color:var(--fb)}
+.brush{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.sw{border:0;border-radius:14px;min-height:52px;font:inherit;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;touch-action:manipulation;outline:3px solid transparent;outline-offset:2px;opacity:.7;transition:outline-color .12s,opacity .12s}
+.sw.s1{background:var(--fs);color:var(--fs-clue)}
+.sw.s2{background:var(--fb);color:var(--fb-clue)}
+.sw[aria-pressed="true"]{outline-color:var(--ink);opacity:1}
+.sw[aria-pressed="true"]::before{content:"✓"}
 .fwrap.won{box-shadow:0 0 0 2px var(--ok)}
 .fwrap svg{display:block;width:100%;cursor:pointer}
 .fwrap.won svg{cursor:default}
@@ -163,7 +171,6 @@ function bindTiles() {
 // =====================================================================
 const EMPTY = 0, GREEN = 1, BLUE = 2, TGREEN = 3, TBLUE = 4;
 const UNPAINTED = new Set([EMPTY, TGREEN, TBLUE]);
-const BM_CYCLE = { 0: TGREEN, 3: TBLUE, 4: EMPTY, 1: TGREEN, 2: TGREEN };
 const SOLID = { 0: 0, 1: 1, 2: 2, 3: 1, 4: 2 };
 
 const ICONS = {
@@ -196,7 +203,7 @@ const Field = (() => {
     const saved = store.get(key(n, i)) || {};
     let b = saved.b && saved.b.length === size * size ? saved.b.split('').map(Number) : null;
     if (!b) { b = Array(size * size).fill(EMPTY); for (const [k, v] of clue) b[k] = v.col; }
-    g = { n, i, size, clue, b, undo: saved.undo || [], bm: saved.bm || null, bmUndo: saved.bmUndo || [],
+    g = { n, i, size, clue, b, undo: saved.undo || [], bm: saved.bm || null, bmUndo: (saved.bmUndo || []).map(e => typeof e[0] === 'number' ? [e] : e),
           ever: !!saved.ever, last: -1, sol: p.sol, quietUntil: 0, wrong: null, checkMsg: null };
     g.won = isSolved();
   }
@@ -271,27 +278,59 @@ const Field = (() => {
     draw();
   }
 
-  function tap(k) {
-    if (g.won || g.clue.has(k)) return;
-    changed();
-    if (!g.bm) { g.undo.push(pack()); if (g.undo.length > MAX_UNDO) g.undo.shift(); }
-    else { g.bmUndo.push([k, g.b[k]]); if (g.bmUndo.length > MAX_UNDO) g.bmUndo.shift(); }
-    g.b[k] = g.bm ? BM_CYCLE[g.b[k]] : (g.b[k] + 1) % 3;
-    const same = g.last === k; g.last = k;
-    // Tapping one cell round to where it started leaves no undo steps behind.
-    if (same && !g.bm) {
-      const cur = pack();
-      for (let j = g.undo.length - 2; j >= 0; j--) if (g.undo[j] === cur) { g.undo.length = j; break; }
-    } else if (same && g.bm) {
-      const first = g.bmUndo.find(e => e[0] === k);
-      if (first && first[1] === g.b[k]) g.bmUndo = g.bmUndo.filter(e => e[0] !== k);
-    }
+  // ---- painting: pick a colour (the brush), then tap cells or drag across them ----
+  let brush = store.get('brush') === 2 ? BLUE : GREEN;
+  let stroke = null;                                   // the tap or drag in progress
+  const soft = () => brush === GREEN ? TGREEN : TBLUE; // the brush in bookmark mode
+  function setBrush(col) { brush = col; store.set('brush', col); if (g) draw(); }
+
+  // Apply the stroke (paint with the brush, or wipe) to cell k; true if it changed.
+  function paintCell(k) {
+    if (g.clue.has(k) || stroke.seen.has(k)) return false;
+    stroke.seen.add(k);
+    const want = stroke.erase ? EMPTY : (g.bm ? soft() : brush);
+    if (g.b[k] === want) return false;
+    if (!stroke.touched) { stroke.touched = true; stroke.before = pack(); changed(); }
+    stroke.log.push([k, g.b[k]]);
+    g.b[k] = want;
+    return true;
+  }
+  function cellAt(e) {
+    const svg = document.querySelector('#fboard svg');
+    if (!svg || !g.L) return -1;
+    const box = svg.getBoundingClientRect(), f = g.L.W / box.width;
+    const col = Math.floor((e.clientX - box.left) * f / g.L.c), row = Math.floor((e.clientY - box.top) * f / g.L.c);
+    return row >= 0 && col >= 0 && row < g.size && col < g.size ? row * g.size + col : -1;
+  }
+  function strokeStart(e) {
+    if (g.won || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const k = cellAt(e);
+    if (k < 0) return;
+    if (g.clue.has(k)) { setBrush(g.clue.get(k).col); return; }   // tapping a number picks its colour
+    // Starting on a cell that already has the brush colour wipes; anything else paints.
+    stroke = { erase: g.b[k] === (g.bm ? soft() : brush), seen: new Set(), log: [], touched: false, before: null, id: e.pointerId };
+    document.getElementById('fboard').setPointerCapture?.(e.pointerId);
+    if (paintCell(k)) draw();
+    e.preventDefault();
+  }
+  function strokeMove(e) {
+    if (!stroke || e.pointerId !== stroke.id) return;
+    const k = cellAt(e);
+    if (k >= 0 && paintCell(k)) draw();
+  }
+  function strokeEnd() {
+    if (!stroke) return;
+    const s = stroke; stroke = null;
+    if (!s.touched) return;
+    // The whole stroke is one undo step.
+    if (g.bm) { g.bmUndo.push(s.log); if (g.bmUndo.length > MAX_UNDO) g.bmUndo.shift(); }
+    else { g.undo.push(s.before); if (g.undo.length > MAX_UNDO) g.undo.shift(); }
     checkWin(); save(); draw();
   }
   function checkWin() { if (isSolved()) { g.won = true; g.ever = true; } }
   function undo() {
     changed(); g.last = -1;
-    if (g.bm) { const e = g.bmUndo.pop(); if (e) g.b[e[0]] = e[1]; }
+    if (g.bm) { const e = g.bmUndo.pop(); if (e) for (const [k, prev] of [...e].reverse()) g.b[k] = prev; }
     else { const s = g.undo.pop(); if (s) unpack(s); }
     save(); draw();
   }
@@ -317,7 +356,10 @@ const Field = (() => {
 
   function draw() {
     const sat = satisfied(), n = g.size, wrap = document.getElementById('fboard');
-    wrap.className = 'fwrap' + (g.won ? ' won' : '');
+    wrap.className = 'fwrap b' + brush + (g.won ? ' won' : '');
+    const bar = document.getElementById('fbrush');
+    bar.hidden = g.won;
+    for (const b of bar.children) b.setAttribute('aria-pressed', +b.dataset.brush === brush);
     const W = Math.max(240, Math.floor(wrap.clientWidth - 12 || 320));
     const c = W / n, gap = Math.max(2.5, c * 0.07), h = gap / 2;
     g.L = { W, c };
@@ -413,17 +455,21 @@ const Field = (() => {
     open(n, route.idx);
     app.innerHTML = `<div class="bar"><button class="back" aria-label="All puzzles">‹</button>
       <div class="ttl"><h2>Puzzle ${g.i + 1}</h2><small>${n} × ${n} · ${esc(list[g.i].d)}</small></div></div>
+      <div id="fbrush" class="brush" role="group" aria-label="Paint colour">
+        <button class="sw s1" data-brush="1" aria-pressed="false">Sand</button>
+        <button class="sw s2" data-brush="2" aria-pressed="false">Plum</button>
+      </div>
       <div id="fboard" class="fwrap"></div>
       <div id="fstatus" class="status" aria-live="polite"></div>
       <div id="ftools" class="tools"></div>`;
     app.querySelector('.back').onclick = () => go({ view: 'menu' });
     const wrap = document.getElementById('fboard');
-    wrap.onclick = e => {
-      const svg = wrap.querySelector('svg'); if (!svg || !g.L) return;
-      const box = svg.getBoundingClientRect(), f = g.L.W / box.width;
-      const col = Math.floor((e.clientX - box.left) * f / g.L.c), row = Math.floor((e.clientY - box.top) * f / g.L.c);
-      if (row >= 0 && col >= 0 && row < g.size && col < g.size) tap(row * g.size + col);
-    };
+    stroke = null;
+    wrap.onpointerdown = strokeStart;
+    wrap.onpointermove = strokeMove;
+    wrap.onpointerup = wrap.onpointercancel = strokeEnd;
+    wrap.oncontextmenu = e => e.preventDefault();
+    document.getElementById('fbrush').onclick = e => { const b = e.target.closest('button'); if (b) setBrush(+b.dataset.brush); };
     if (fieldRO) fieldRO.disconnect();
     fieldRO = watchWidth(wrap, draw);
     document.getElementById('ftools').onclick = e => {
@@ -455,7 +501,7 @@ const Field = (() => {
         <ul><li>Every field holds exactly one number.</li>
         <li>That number is the field's size in cells.</li>
         <li>The numbered cells are already painted and can't change.</li></ul>
-        <p>Tap a cell to cycle it: empty, sand, plum, empty. A number fades once its field is the right size.</p>
+        <p>Pick sand or plum at the top, then tap a cell to paint it, or drag across several. Tap a cell that already has the colour (or start a drag on one) to wipe it. Tapping a number picks its colour. A number fades once its field is the right size.</p>
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p><b>Check</b> tells you whether any of your paint is wrong and outlines those cells in red.
