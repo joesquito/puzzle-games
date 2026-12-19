@@ -22,8 +22,9 @@ import puzzlegen  # noqa: E402
 def field_answer(n: int, puzzle: dict) -> str:
     """The unique solution as one digit per cell (1 and 2 are the two colours)."""
     clues = {(r, c): (size, col) for r, c, size, col in puzzle["clues"]}
-    grid, _ = puzzlegen.deduce(n, clues)
-    assert grid is not None, "every shipped puzzle is solvable by deduction"
+    grid, _ = puzzlegen.solve(n, clues)
+    assert grid is not None and all(0 not in row for row in grid), \
+        "every shipped puzzle is solvable by forced moves"
     return "".join(str(v) for row in grid for v in row)
 
 

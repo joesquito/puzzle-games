@@ -3,11 +3,22 @@ Puzzle generation for Field Game (no pygame dependency).
 
 Uniqueness by construction
 --------------------------
-A puzzle is only accepted if ``deduce()`` can solve it completely using forced
-moves alone: a cell is painted a colour only when the *other* colour leads
-straight to a rule violation.  Because no step ever involves a choice, the
-solution is unique, and the puzzle is solvable by reasoning without guessing.
-Puzzles the deduction engine cannot finish are thrown away.
+A puzzle is only accepted if ``solve()`` can finish it using forced moves
+alone, so no step ever involves a choice: the solution is unique and the
+puzzle never needs a guess.  Puzzles the solver cannot finish are thrown away.
+
+Two kinds of forced move
+------------------------
+* basic (``deduce``): painting a cell one colour breaks a rule straight
+  away, so it must be the other colour.
+* look-ahead (``solve``): painting a cell one colour, and then following
+  the basic moves that this causes nearby, ends in a broken rule.
+
+Puzzles that basic moves alone can finish feel mechanical, so the generator
+keeps only puzzles that need a number of look-ahead steps.  It also places
+the clue numbers deliberately (moving them around inside their fields)
+rather than at random, which is what makes sparse boards with large fields
+possible.
 
 Run ``python generate_puzzles.py`` to rebuild ``puzzles.json``.
 """
@@ -249,30 +260,151 @@ def _fields(grid: list[list[int]], n: int) -> list[list[tuple[int, int]]]:
     return [cells for _, cells in _components(grid, n)]
 
 
-def generate(n: int, rng: random.Random, *, max_blob: int, max_field: int,
-             min_fields: int, max_singles: int = 99, placements: int = 12,
-             attempts: int = 2000) -> Optional[tuple[Clues, int]]:
-    """Return (clues, passes) for a puzzle that ``deduce`` solves, or None.
+# ---------------------------------------------------------------------------
+# Look-ahead solver
+# ---------------------------------------------------------------------------
 
-    *max_singles* caps how many 1-cell fields a board may have: a "1" clue
-    gives itself away, so too many of them make a puzzle feel thin.
-    """
-    for _ in range(attempts):
-        grid = random_coloring(n, rng, max_blob)
-        fields = _fields(grid, n)
-        if len(fields) < min_fields or max(map(len, fields)) > max_field:
-            continue
-        if sum(len(f) == 1 for f in fields) > max_singles:
-            continue
-        # The same colouring can be easy or impossible depending on where the
-        # clue numbers sit, so try a few placements before giving up on it.
-        for _ in range(placements):
-            clues: Clues = {}
-            for cells in fields:
-                r, c = rng.choice(cells)
-                clues[(r, c)] = (len(cells), grid[r][c])
-            solved, passes = deduce(n, clues)
-            if solved is not None:
-                assert solved == grid
-                return clues, passes
+def _near(n: int, r: int, c: int, rad: int) -> set:
+    return {(a, b) for a in range(max(0, r - rad), min(n, r + rad + 1))
+            for b in range(max(0, c - rad), min(n, c + rad + 1))
+            if abs(a - r) + abs(b - c) <= rad}
+
+
+def _forced(grid, n, clues, r, c):
+    """The colour (r, c) is forced to by a basic move, None if neither is,
+    False if both colours break a rule."""
+    bad = []
+    for col in (GREEN, BLUE):
+        grid[r][c] = col
+        bad.append(contradiction(grid, n, clues))
+        grid[r][c] = EMPTY
+    if bad[0] and bad[1]:
+        return False
+    if bad[0]:
+        return BLUE
+    if bad[1]:
+        return GREEN
     return None
+
+
+def propagate(grid, n: int, clues: Clues, around=None, rad: int = 2) -> bool:
+    """Make basic moves until none is left.  Returns False on a dead end.
+
+    With *around* (a set of cells), only cells there and near later moves
+    are examined: cheaper, and still sound, since every move is forced.
+    """
+    every = {(r, c) for r in range(n) for c in range(n)}
+    todo = set(around) if around is not None else every
+    while todo:
+        nxt = set()
+        for r, c in sorted(todo):
+            if grid[r][c] != EMPTY:
+                continue
+            f = _forced(grid, n, clues, r, c)
+            if f is False:
+                return False
+            if f:
+                grid[r][c] = f
+                nxt |= _near(n, r, c, rad) if around is not None else every
+        todo = {x for x in nxt if grid[x[0]][x[1]] == EMPTY}
+    return True
+
+
+def solve(n: int, clues: Clues, rad: int = 2):
+    """Solve with basic and look-ahead moves.
+
+    Returns (grid, stats).  *grid* is None for an inconsistent puzzle and
+    may still hold EMPTY cells if the solver got stuck.  *stats* has
+    ``lookahead`` (look-ahead steps used) and ``basic_left`` (cells still
+    open after the first round of basic moves).
+    """
+    grid = [[EMPTY] * n for _ in range(n)]
+    for (r, c), (_, col) in clues.items():
+        grid[r][c] = col
+    if contradiction(grid, n, clues) or not propagate(grid, n, clues):
+        return None, None
+    stats = {"lookahead": 0, "basic_left": sum(row.count(EMPTY) for row in grid)}
+    last = None
+    while any(EMPTY in row for row in grid):
+        cand = [(r, c) for r in range(n) for c in range(n) if grid[r][c] == EMPTY
+                and any(grid[a][b] != EMPTY for a, b in _adj4(n, r, c))]
+        if last:     # the next step is usually near the last one
+            cand.sort(key=lambda x: abs(x[0] - last[0]) + abs(x[1] - last[1]))
+        hit = None
+        for r, c in cand:
+            for col in (GREEN, BLUE):
+                trial = [row[:] for row in grid]
+                trial[r][c] = col
+                if not propagate(trial, n, clues, _near(n, r, c, rad), rad):
+                    hit = (r, c, _OTHER[col])
+                    break
+            if hit:
+                break
+        if not hit:
+            return grid, stats
+        r, c, col = hit
+        grid[r][c] = col
+        stats["lookahead"] += 1
+        last = (r, c)
+        if not propagate(grid, n, clues, _near(n, r, c, rad + 1), rad) \
+                or not propagate(grid, n, clues):
+            return None, None
+    return grid, stats
+
+
+def _open_cells(grid) -> int:
+    return sum(row.count(EMPTY) for row in grid)
+
+
+def place_clues(n: int, grid, fields, rng: random.Random, tries: int):
+    """Choose where each field's number sits, by hill climbing.
+
+    Start from random positions and keep moving one number at a time,
+    keeping a move when the solver gets at least as far.  Once the solver
+    is close, only numbers of fields that hold unsolved cells are moved.
+    Returns (open_cells, clues, stats) for the best placement found.
+    """
+    pos = [rng.choice(f) for f in fields]
+
+    def attempt():
+        clues = {p: (len(f), grid[p[0]][p[1]]) for p, f in zip(pos, fields)}
+        sol, stats = solve(n, clues)
+        return (10 ** 6 if sol is None else _open_cells(sol)), clues, stats, sol
+
+    best, clues, stats, sol = attempt()
+    for _ in range(tries):
+        if best == 0:
+            break
+        stuck = [i for i, f in enumerate(fields)
+                 if sol is not None and any(sol[r][c] == EMPTY for r, c in f)]
+        i = rng.choice(stuck) if stuck and best <= 15 and rng.random() < 0.8 \
+            else rng.randrange(len(fields))
+        old = pos[i]
+        pos[i] = rng.choice(fields[i])
+        score, c2, s2, sol2 = attempt()
+        if score <= best:
+            best, clues, stats, sol = score, c2, s2, sol2
+        else:
+            pos[i] = old
+    return best, clues, stats
+
+
+def generate(n: int, rng: random.Random, *, max_blob: int, max_field: int,
+             min_fields: int, max_singles: int = 1, min_lookahead: int = 2,
+             tries: int = 60) -> Optional[tuple[Clues, dict]]:
+    """Return (clues, stats) for one puzzle, or None if this board failed.
+
+    The puzzle is solvable by forced moves (so it has one solution) and
+    needs at least *min_lookahead* look-ahead steps.
+    """
+    grid = random_coloring(n, rng, max_blob)
+    fields = _fields(grid, n)
+    if (len(fields) < min_fields or max(map(len, fields)) > max_field
+            or sum(len(f) == 1 for f in fields) > max_singles):
+        return None
+    left, clues, stats = place_clues(n, grid, fields, rng, tries)
+    if left != 0 or stats["lookahead"] < min_lookahead:
+        return None
+    sol, _ = solve(n, clues)
+    assert sol == grid
+    return clues, stats

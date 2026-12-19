@@ -73,8 +73,10 @@ The puzzle is solved when:
 | Large | 10 × 10 | 20 |
 
 Within each size, puzzles run from easier to harder, and each button in the
-menu says easy, medium or hard (4, 3 and 3 puzzles). Harder puzzles need a
-longer chain of steps, where each step depends on the one before. Every puzzle
+menu says medium or hard (10 of each). No puzzle can be finished just by
+finding one obvious cell after another: each needs some looking ahead, such
+as "if this cell were sand, these cells would have to follow, and then a
+field gets too big". Harder puzzles need more of those steps. Every puzzle
 can be solved by reasoning alone, with no guessing, so each has exactly one
 solution. Every field shows its number; there are no hidden (`?`) fields.
 

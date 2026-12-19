@@ -13,13 +13,16 @@ python game.py
 
 The puzzles ship in `puzzles.json`. Every one of them can be solved by
 reasoning alone (no guessing), which also means each has exactly one
-solution. To build a fresh set, run `python generate_puzzles.py`.
+solution. None of them can be finished just by spotting one obvious cell
+after another: each needs some looking ahead ("if this cell were sand, these
+three would follow, and that breaks a rule"). To build a fresh set, run
+`python generate_puzzles.py`; it takes a long while.
 
 ## Playing
 
 From the menu, pick a grid size and a puzzle number, then press **Play** (or
-Enter). Each puzzle button shows its difficulty (easy, medium or hard); within
-a size they run from easiest to hardest.
+Enter). Each puzzle button shows its difficulty (medium or hard); within a
+size they run from easiest to hardest.
 
 | Size     | Grid    | Puzzles |
 |----------|---------|---------|
@@ -73,7 +76,7 @@ field-game/
 ├── game.py              # The game and entry point
 ├── game_debug.py        # Instrumented wrapper that logs clicks to debug_log.txt
 ├── generate_puzzles.py  # Rebuilds puzzles.json
-├── puzzlegen.py         # Puzzle generator and deduction-only solver
+├── puzzlegen.py         # Puzzle generator and forced-move solver
 ├── puzzles.json         # The shipped puzzle bank
 └── requirements.txt     # pygame-ce
 ```
