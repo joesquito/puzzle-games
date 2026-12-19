@@ -236,9 +236,10 @@ const Field = (() => {
   // Only rule breaks that are already certain; an unfinished field is fine.
   function validate() {
     const problems = [];
-    for (const cells of fields(k => UNPAINTED.has(g.b[k]) ? EMPTY : g.b[k])) {
+    // Pale bookmark paint counts as its colour, so a guess is checked like real paint.
+    for (const cells of fields(k => SOLID[g.b[k]])) {
       const clued = cells.filter(k => g.clue.has(k));
-      const closed = !cells.some(k => nbrs(k).some(m => UNPAINTED.has(g.b[m])));
+      const closed = !cells.some(k => nbrs(k).some(m => SOLID[g.b[m]] === EMPTY));
       const where = clued.length ? clued[0] : Math.min(...cells);
       if (clued.length > 1) {
         problems.push(`One field holds two numbers (${clued.map(k => g.clue.get(k).s).join(' and ')}) ${at(where)}`);
@@ -262,7 +263,7 @@ const Field = (() => {
 
   // After any change, rule warnings wait until the player has paused for this long,
   // so there is time to finish a move; a Check result is cleared.
-  const QUIET_MS = 1000;
+  const QUIET_MS = 500;
   let warnTimer = null;
   function changed() { g.quietUntil = Date.now() + QUIET_MS; g.wrong = null; g.checkMsg = null; }
   function check() {
@@ -290,7 +291,8 @@ const Field = (() => {
     stroke.seen.add(k);
     const want = stroke.erase ? EMPTY : (g.bm ? soft() : brush);
     if (g.b[k] === want) return false;
-    if (!stroke.touched) { stroke.touched = true; stroke.before = pack(); changed(); }
+    if (!stroke.touched) { stroke.touched = true; stroke.before = pack(); }
+    changed();      // every painted cell restarts the pause before warnings show
     stroke.log.push([k, g.b[k]]);
     g.b[k] = want;
     return true;
@@ -424,7 +426,7 @@ const Field = (() => {
         const open = g;
         warnTimer = setTimeout(() => { if (g === open && document.getElementById('fstatus')) draw(); }, wait + 20);
       }
-      if (p.length && wait <= 0) { st.className = 'status err'; st.textContent = p[0]; }
+      if (p.length && wait <= 0) { st.className = 'status err'; st.textContent = (g.bm ? 'In your guess: ' : '') + p[0]; }
       else {
         const left = g.b.filter(v => UNPAINTED.has(v)).length;
         st.className = 'status';
@@ -505,7 +507,7 @@ const Field = (() => {
         <p><b>Bookmark</b> saves a restore point so you can try a guess. Paint made after it is pale.
         <b>Restore</b> throws the guess away; <b>Commit</b> keeps it.</p>
         <p><b>Check</b> tells you whether any of your paint is wrong and outlines those cells in red.
-        Rule warnings appear once you pause for a second.</p>
+        Rule warnings, inside a bookmark too, appear after a short pause.</p>
         <p>Every puzzle can be solved by reasoning alone, with no guessing. Progress is saved in this browser.</p>
       </details>`;
     bindSizeTabs('field'); bindTiles();
